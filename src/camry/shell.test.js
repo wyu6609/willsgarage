@@ -7,7 +7,7 @@ const groups = []
 const m = Object.fromEntries([
   'paint', 'gloss', 'black', 'trim', 'chrome', 'rubber', 'glass', 'mirror',
   'red', 'led', 'amber', 'tail', 'metal', 'interior',
-].map(name => [name, new T.MeshStandardMaterial({ name })]))
+].map(name => [name, new T.MeshStandardMaterial({ name, side: T.DoubleSide })]))
 addShell({
   m,
   group(name, section, offset, pivot) {
@@ -30,7 +30,8 @@ test('four independent doors carry matching rain guards and glazing through thei
     const visor = section('visors').find(v => v.userData.pivot.id === pivot.id)
     assert.deepEqual(visor.userData.pivot, pivot)
     assert.equal(pivot.axis, 'y')
-    assert.ok(g.children.some(mesh => mesh.material === m.glass))
+    const panes = g.children.filter(mesh => mesh.material === m.glass)
+    assert.equal(panes.length, pivot.id.startsWith('front') ? 1 : 2)
     assert.equal(g.children.some(mesh => mesh.material === m.mirror), pivot.id.startsWith('front'))
     const farEdge = box(g).max.x - pivot.point[0]
     assert.ok(farEdge > .95)
@@ -38,6 +39,23 @@ test('four independent doors carry matching rain guards and glazing through thei
     ids.add(pivot.id)
   }
   assert.deepEqual(ids, new Set(['frontLeft', 'frontRight', 'rearLeft', 'rearRight']))
+})
+
+test('inner beltline is trimmed and the interior sill stays behind the door skin', () => {
+  for (const g of section('doors')) {
+    const { id, point } = g.userData.pivot
+    const side = Math.sign(point[2])
+    const x = id.startsWith('front') ? -.56 : .52
+    const ray = new T.Raycaster()
+    g.updateMatrixWorld()
+    ray.set(new T.Vector3(x, .955, side * .777), new T.Vector3(0, -1, 0))
+    const [cap] = ray.intersectObject(g)
+    assert.equal(cap.object.material.name, m.black.name, id)
+    ray.set(new T.Vector3(x, .26, side), new T.Vector3(0, 0, -side))
+    const [body] = ray.intersectObject(g)
+    assert.equal(body.object.material.name, m.paint.name, id)
+    assert.ok(Math.abs(body.point.z) > .857, id)
+  }
 })
 
 test('hood leading edge and cowl end are one movable panel', () => {

@@ -23,8 +23,11 @@ test('front assembly fits XV70 body and matches both fender seams', () => {
   assert.ok(Math.abs(bounds.min.x + 2.4725) < .002)
   assert.ok(bounds.min.y >= .13)
   assert.ok(Math.abs(bounds.min.z + bounds.max.z) < .0001)
-  const edge = root.getObjectByName('Sculpted front bumper cover').children[0].geometry.attributes.position
-  const vertices = Array.from({ length: edge.count }, (_, i) => new T.Vector3().fromBufferAttribute(edge, i))
+  const cover = root.getObjectByName('Sculpted front bumper cover')
+  const vertices = cover.children.flatMap(mesh => {
+    const edge = mesh.geometry.attributes.position
+    return Array.from({ length: edge.count }, (_, i) => new T.Vector3().fromBufferAttribute(edge, i))
+  })
   for (const s of [-1, 1]) {
     for (const [y, z] of [[.165, .880], [.27, .903], [.55, .917], [.72, .912]]) {
       const seam = new T.Vector3(-1.94, y, z * s)
@@ -41,6 +44,16 @@ test('front assembly fits XV70 body and matches both fender seams', () => {
     matches++
   }
   assert.ok(matches > 10)
+})
+
+test('one-piece bumper leaves a through-opening for the removable lower grille', () => {
+  const cover = root.getObjectByName('Sculpted front bumper cover')
+  const duct = root.getObjectByName('Lower grille air duct')
+  const ray = y => new T.Raycaster(new T.Vector3(-3, y, 0), new T.Vector3(1, 0, 0))
+  assert.ok(ray(.185).intersectObject(cover, true).length)
+  assert.equal(ray(.35).intersectObject(cover, true).length, 0)
+  assert.ok(ray(.35).intersectObject(duct, true).length)
+  assert.ok(ray(.57).intersectObject(cover, true).length)
 })
 
 // Check the first visible surface, catching lights accidentally buried inside
@@ -63,9 +76,9 @@ test('stock lamps and show lamps have independent optics and power channels', ()
     assert.notEqual(amber, m.amber)
     assert.equal(seen(s * .579, .673, true), red)
     assert.equal(seen(s * .677, .685, true), red)
-    assert.equal(seen(s * .5, .255, true), amber)
-    assert.equal(seen(s * .44, .299, true), amber)
-    assert.notEqual(seen(s * .5, .255, false), amber)
-    assert.notEqual(seen(s * .44, .299, false), amber)
+    assert.equal(seen(s * .53, .243, true), amber)
+    assert.equal(seen(s * .49, .284, true), amber)
+    assert.notEqual(seen(s * .53, .243, false), amber)
+    assert.notEqual(seen(s * .49, .284, false), amber)
   }
 })

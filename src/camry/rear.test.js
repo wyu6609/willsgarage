@@ -80,8 +80,9 @@ test('decklid, wing options and inner lights move together and leave a usable tr
 })
 
 test('stock pipes and quad splitters both meet the chassis at 64 mm diameter', () => {
+  assert.equal(select('quad').filter(g => g.userData.exhaustStep === 'insert').length, 1)
   for (const kind of ['pipes', 'quad']) {
-    const sets = select(kind).filter(g => g.userData.offset[2] !== 0)
+    const sets = select(kind).filter(g => g.userData.exhaustStep === 'tip')
     assert.equal(sets.length, 2)
     for (const g of sets) {
       const side = Math.sign(g.userData.offset[2])
@@ -96,6 +97,38 @@ test('stock pipes and quad splitters both meet the chassis at 64 mm diameter', (
           assert.ok(near(Math.hypot(p.getY(i) - .236, p.getZ(i) - side * .589), .032))
         }
         assert.ok(n >= 24)
+      }
+    }
+  }
+})
+
+test('each axle-back has a matching pair of removable mufflers and flange hardware', () => {
+  for (const section of ['pipes', 'quad']) {
+    for (const side of [-1, 1]) {
+      const lane = select(section).filter(g => Math.sign(g.userData.offset[2]) === side)
+      const stages = Object.fromEntries(lane.map(part => [part.userData.exhaustStep, bounds(part)]))
+      assert.deepEqual(Object.keys(stages).sort(), ['hardware', 'muffler', 'tip'])
+      assert.ok(near(stages.muffler.max.x, stages.tip.min.x))
+      assert.ok(stages.muffler.intersectsBox(stages.hardware))
+      assert.ok(stages.muffler.max.y < .401)
+    }
+  }
+})
+
+test('both exhaust options clear the bumper, diffuser and spats through the insertion path', () => {
+  const fixed = [...select('aero'), ...select('body'), ...select('spats')]
+  const insert = select('quad').find(g => g.userData.exhaustStep === 'insert')
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(-1, 0, 0), 0, .180)
+  // Sample the full tip diameter plus 3 mm radial clearance over both sides.
+  for (const [z, y, r] of [[.589, .236, .051], [.542, .226, .0445], [.636, .226, .0445]]) {
+    const obstacles = r === .051 ? fixed : [...fixed, insert]
+    obstacles.forEach(g => g.updateMatrixWorld(true))
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 48; j++) {
+        const a = j * Math.PI / 24
+        ray.ray.origin.set(2.47, y + (r + .003) * Math.sin(a), z * side + (r + .003) * Math.cos(a))
+        const hits = ray.intersectObjects(obstacles)
+        assert.equal(hits.length, 0, hits[0]?.object.parent.name)
       }
     }
   }

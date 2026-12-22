@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { addCabin, camryDriverEye, camryDriverTarget } from './cabin.js'
+import { addCabin, camryDriverEye, camryDriverTarget, updateTach } from './cabin.js'
 
 const scene = new T.Group()
 const m = Object.fromEntries(['trim','mirror','metal','black','chrome','gloss','interior','red'].map(
@@ -79,4 +79,23 @@ test('independently explodable cabin groups have finite geometry and bounded geo
   }
   assert.ok(triangles <= 30000, triangles + ' triangles')
   assert.ok(draws <= 80, draws + ' draw calls after material batching')
+})
+
+test('tach needle sweeps about its hub while exploded, then returns to idle without drift', () => {
+  const model = { parts: scene.children }
+  const pod = model.parts.find(part => part.userData.tach)
+  const { pivot } = pod.userData.tach
+  const needle = pod.children.find(child => child.material?.userData.tachNeedle)
+  const point = new T.Vector3().fromBufferAttribute(needle.geometry.attributes.position, 0)
+  const direction = () => needle.localToWorld(point.clone()).sub(pod.localToWorld(pivot.clone()))
+  const start = direction()
+  pod.position.fromArray(pod.userData.offset)
+  for (const rpm of [1200, 4780, 2450, 740]) {
+    updateTach(model, rpm)
+    const delta = (rpm - 740) * 1.5 * Math.PI / 8000
+    assert.ok(Math.abs(start.angleTo(direction()) - delta) < 1e-6)
+    assert.ok(Math.abs(start.length() - direction().length()) < 1e-6)
+  }
+  assert.ok(needle.position.length() < 1e-6)
+  pod.position.set(0, 0, 0)
 })

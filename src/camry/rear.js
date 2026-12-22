@@ -113,17 +113,17 @@ function deck(group, m) {
   const lidHeights = heights.concat([.541, .562, .710, .731]).sort((a, b) => a - b)
   patch(lid, m.paint, samples(48, -1, 1), lidHeights, (t, y) => lidSkin(t * lidWidth(y), y))
   patch(lid, m.interior, samples(12, -1, 1), heights, (t, y) => skin(t * lidWidth(y), y, -.065))
-  patch(lid, m.trim, zs, [0, -.065], (z, r) => skin(z * lidWidth(.506) / seam, .506, r))
-  line(lid, m.rubber, zs.map(z => skin(z * lidWidth(.506) / seam, .506, .001)), .003)
+  patch(lid, m.interior, zs, [0, -.065], (z, r) => skin(z * lidWidth(.506) / seam, .506, r))
+  line(lid, m.black, zs.map(z => skin(z * lidWidth(.506) / seam, .506, .001)), .003)
   for (const side of sides) {
     const Z = seam * side
     patch(lid, m.paint, [0, -.028], rows, (dy, t) => {
       const [x, y] = deckPoint(Z, t)
       return [x, y + dy, Z]
     })
-    line(lid, m.rubber, rows.map(t => deckPoint(Z, t)), .0022)
+    line(lid, m.black, rows.map(t => deckPoint(Z, t)), .0022)
     patch(lid, m.paint, [0, -.065], heights, (r, y) => skin(side * lidWidth(y), y, r))
-    line(lid, m.rubber, heights.map(y => skin(side * lidWidth(y), y, .0015)), .003)
+    line(lid, m.black, heights.map(y => skin(side * lidWidth(y), y, .0015)), .003)
     const arc = samples(16)
     patch(shoulders, m.paint, arc, heights, (t, y) => skin(side * mix(lidWidth(y), 1, t), y))
     patch(shoulders, m.paint, arc, rows.slice(1), (t, f) => {
@@ -133,28 +133,52 @@ function deck(group, m) {
       return [mix(1.94, x, f), mix(edge, .945, f ** 2), mix(side * z, end, f)]
     })
     // Body-side seal, boxed gutter and hinge arms stay visible with the lid raised.
-    patch(shoulders, m.trim, [0, -.102], heights, (r, y) => skin(side * lidWidth(y), y, r))
+    patch(shoulders, m.rubber, [0, -.102], heights, (r, y) => skin(side * lidWidth(y), y, r))
     line(shoulders, m.rubber, heights.map(y => skin(side * (lidWidth(y) - .009), y, -.075)), .009)
-    block(shoulders, m.trim, [1.945, .912, .59 * side], [.693, .065, .048])
-    line(lid, m.metal, [[1.608, .96, side * .477], [1.68, .844, side * .477],
+    block(shoulders, m.rubber, [1.945, .912, .59 * side], [.693, .065, .048])
+    block(shoulders, m.rubber, [1.618, .948, side * .477], [.081, .052, .047], .01)
+    line(lid, m.chrome, [[1.604, .955, side * .477], [1.625, .923, side * .477], [1.68, .844, side * .477],
       [1.832, .925, side * .477], [1.946, .944, side * .477]], .014)
   }
-  block(lid, m.trim, [2.306, .875, 0], [.058, .089, .942], .018)
-  block(lid, m.metal, [2.349, .510, 0], [.049, .037, .089], .008)
+  block(lid, m.interior, [2.306, .875, 0], [.058, .089, .942], .018)
+  block(lid, m.chrome, [2.349, .510, 0], [.049, .037, .089], .008)
   block(lid, m.black, [2.363, .502, 0], [.031, .024, .038])
+  const release = new THREE.MeshStandardMaterial({
+    color: 0xd0e3be, emissive: 0x334223, roughness: .51,
+  })
+  block(lid, m.black, [2.323, .546, 0], [.039, .050, .063], .006)
+  block(lid, release, [2.280, .561, 0], [.017, .034, .009], .003)
+  block(lid, release, [2.280, .549, 0], [.018, .011, .050], .003)
+  block(lid, m.black, [2.303, .574, 0], [.043, .018, .034])
+  for (const x of [1.695, 1.97, 2.247]) {
+    for (const z of [-.388, 0, .388]) {
+      const height = x < 1.94 ? mix(deckPoint(z, -1)[1], crown(z), (x - 1.6) / .34) :
+        deckPoint(z, (x - 1.94) / (skin(z, .945)[0] - 1.94))[1]
+      mesh(lid, m.black, new THREE.CylinderGeometry(.009, .01, .009, 10), [x, height - .033, z])
+    }
+  }
+  block(lid, m.interior, [2.20, .911, 0], [.094, .039, .218], .013)
+  block(lid, m.black, [2.20, .89, 0], [.047, .018, .155], .008)
   const bay = group('Carpeted luggage compartment', 'body', [.28, -.37, 0])
   block(bay, m.interior, [1.855, .418, 0], [.980, .034, 1.22])
   block(bay, m.interior, [1.555, .681, 0], [.097, .552, 1.20])
+  block(bay, m.black, [1.606, .89, 0], [.026, .043, .142], .01)
+  const lamp = new THREE.MeshStandardMaterial({color: 0xf3e7c2, emissive: 0xf5c591, emissiveIntensity: .8})
+  block(bay, lamp, [1.619, .89, 0], [.007, .024, .106], .003)
   block(bay, m.black, [2.325, .463, 0], [.094, .079, 1.156], .008)
-  block(bay, m.trim, [2.356, .495, 0], [.067, .02, .902], .006)
+  block(bay, m.interior, [2.356, .495, 0], [.067, .02, .902], .006)
   for (const side of sides) {
     block(bay, m.interior, [1.903, .68, side * .601], [.827, .495, .062], .018)
-    block(bay, m.trim, [1.625, .515, side * .525], [.45, .195, .136], .05)
-    block(bay, m.trim, [2.223, .661, side * .572], [.174, .47, .192], .044)
+    block(bay, m.interior, [1.61, .659, side * .208], [.012, .361, .317], .005)
+    block(bay, m.black, [1.617, .657, side * .208], [.006, .346, .301], .003)
+    line(bay, m.black, [[1.57, .438, side*.389], [1.83, .438, side*.397],
+      [2.056, .438, side*.49], [2.13, .438, side*.45], [2.281, .438, side*.442]], .004)
+    block(bay, m.interior, [1.625, .515, side * .525], [.45, .195, .136], .05)
+    block(bay, m.interior, [2.223, .661, side * .572], [.174, .47, .192], .044)
   }
   for (const z of samples(16, -.374, .374)) block(bay, m.black, [2.355, .506, z], [.046, .003, .008])
   block(bay, m.black, [2.187, .437, 0], [.059, .007, .131], .003)
-  block(bay, m.trim, [2.183, .44, 0], [.019, .007, .085])
+  block(bay, m.interior, [2.183, .44, 0], [.019, .007, .085])
   return lid
 }
 
@@ -256,7 +280,7 @@ function lights(group, m, smoked) {
       [.013, .664, .702], [.047, .663, .700], [.072, .663, .696],
       [.098, .663, .686], [.11, .662, .667],
     ])
-    lens(outer, m.trim, .009, [
+    lens(outer, m.black, .009, [
       [.128, .667, .763], [.157, .675, .762], [.191, .701, .765],
       [.233, .731, .769], [.27, .757, .774], [.283, .767, .775],
     ])
@@ -264,7 +288,7 @@ function lights(group, m, smoked) {
       [.010, .716, .761], [.044, .713, .764], [.072, .705, .764],
       [.094, .693, .763], [.119, .664, .762], [.142, .660, .739], [.160, .676, .692],
     ])
-    lens(outer, m.red, .012, [
+    lens(outer, m.tail, .012, [
       [.155, .710, .726], [.174, .714, .737], [.197, .724, .742],
       [.225, .738, .749], [.245, .748, .752],
     ])
@@ -272,7 +296,7 @@ function lights(group, m, smoked) {
       if (Math.abs(u) < .016) continue
       const holder = u < 0 ? inner : outer
       const y = u < 0 ? .733 : .729
-      line(holder, m.mirror, [lamp(u, y - .006, .015), lamp(u + .004, .754, .015)], .0019)
+      line(holder, m.chrome, [lamp(u, y - .006, .015), lamp(u + .004, .754, .015)], .0019)
     }
   }
 }
@@ -320,17 +344,17 @@ function trim(lid, m) {
   // US-sized plate, a satin-black frame, polished return and four fasteners.
   block(lid, m.black, [2.376, .632, 0], [.026, .167, .323], .012)
   block(lid, m.chrome, [2.390, .632, 0], [.006, .154, .306], .003)
-  block(lid, m.trim, [2.394, .632, 0], [.005, .147, .298], .002)
+  block(lid, m.interior, [2.394, .632, 0], [.005, .147, .298], .002)
   script(lid, m.chrome, 'CAMRY', (u, v) => [2.399, .632 + v, -u], .033, .061, .049, .006)
   for (const s of sides) {
     for (const y of [.574, .690]) {
-      mesh(lid, m.metal, new THREE.CylinderGeometry(.005, .005, .006, 6),
+      mesh(lid, m.chrome, new THREE.CylinderGeometry(.005, .005, .006, 6),
         [2.399, y, s * .090]).rotation.z = Math.PI / 2
     }
-    block(lid, m.mirror, [2.397, .715, s * .102], [.022, .008, .032])
+    block(lid, m.chrome, [2.397, .715, s * .102], [.022, .008, .032])
   }
   block(lid, m.black, [2.409, .723, 0], [.024, .022, .036], .005)
-  mesh(lid, m.glass, new THREE.SphereGeometry(.009, 12, 6), [2.421, .724, 0])
+  mesh(lid, m.gloss, new THREE.SphereGeometry(.009, 12, 6), [2.421, .724, 0])
 }
 
 // Extrude a flat silhouette along a Cartesian axis. Useful for the diffuser's
@@ -359,7 +383,7 @@ function wing(group, m) {
       2.205 + f * .207 - .072 * (z / .695) ** 2, y + dy, z * side,
     ])
     const z = side * .510
-    block(spoiler, m.rubber, [2.225, .958, z], [.146, .012, .041], .005)
+    block(spoiler, m.gloss, [2.225, .958, z], [.146, .012, .041], .005)
     plate(spoiler, m.gloss, [
       [2.155, .962], [2.217, 1.028], [2.279, 1.042], [2.238, .99],
       [2.291, .959], [2.286, .95], [2.169, .95],
@@ -370,7 +394,7 @@ function wing(group, m) {
     ], .016, [0, 0, side * .696 - .008])
   }
   block(spoiler, m.gloss, [2.285, .97, 0], [.116, .036, .300], .011)
-  block(spoiler, m.rubber, [2.291, .952, 0], [.107, .011, .316], .004)
+  block(spoiler, m.gloss, [2.291, .952, 0], [.107, .011, .316], .004)
   const lip = group('Painted duckbill spoiler', 'lip', [.38, 1.16, 0], hinge)
   const profile = [
     [-.133, .002], [-.120, .013], [-.059, .023], [.026, .048],
@@ -398,9 +422,10 @@ function bumper(group, m) {
     ...samples(18, seam, 1).slice(1)]
   // The bumper and valance climb around both exhaust mouths. No solids
   // intersect the dark bore even with a low camera looking up into the tip.
-  const lowerEdge = u => .291 + .038 * (1 - clamp((Math.abs(u) - .38) / .056))
-    - .101 * clamp((Math.abs(u) - .665) / .335)
-  patch(bumper, m.paint, us, [-1, 0, .20, .48, .75, .9, 1], (u, t) =>
+  const lowerEdge = u => .309 + .02 * (1 - clamp((Math.abs(u) - .38) / .056))
+    - .119 * clamp((Math.abs(u) - .665) / .335)
+  const flankKnee = (.27 - lowerEdge(1)) / (.477 - lowerEdge(1))
+  patch(bumper, m.paint, us, [-1, 0, .20, flankKnee, .48, .75, .9, 1], (u, t) =>
     t < 0 ? skin(u, mix(lowerEdge(u) - .01, .165, clamp((Math.abs(u) - .8) / .2))) :
     skin(u, mix(lowerEdge(u), .477, t)))
   patch(bumper, m.paint, us, [.477, .493, .506], (u, y) => skin(u, y))
@@ -410,7 +435,7 @@ function bumper(group, m) {
     const vent = [[.495, .786], [.509, .785], [.569, .760], [.619, .739], [.65, .720]]
     patch(bumper, m.black, [0, .023], vent, (du, [y, u]) => skin((u + du) * side, y, .005))
     for (const [y, u] of vent.slice(1, -1)) {
-      line(bumper, m.trim, [skin(u * side, y, .008), skin((u + .023) * side, y, .008)], .003)
+      line(bumper, m.black, [skin(u * side, y, .008), skin((u + .023) * side, y, .008)], .003)
     }
     const reflector = [[.56, .351, .365], [.584, .342, .367], [.616, .342, .368],
       [.655, .343, .366], [.669, .348, .352]]
@@ -438,7 +463,7 @@ function bumper(group, m) {
       const [x, y, z] = lip(p, 1)
       return [x - .046 * f, y + .003 * f, z - side * .013 * f]
     })
-    patch(lower, m.trim, rake, [0, 1], (p, depth) => {
+    patch(lower, m.black, rake, [0, 1], (p, depth) => {
       const [x, y, z] = lip(p, 0)
       return [Math.max(1.94, x - .119 * depth), y + .016 * depth, z - side * .003 * depth]
     })
@@ -460,7 +485,7 @@ function bumper(group, m) {
     for (const [x, z] of [[2.024, .851], [2.198, .821], [2.32, .75]]) {
       mesh(spat, m.metal, new THREE.CylinderGeometry(.009, .009, .004, 6),
         [x, .149 + (x - 1.947) * .075, z * side])
-      mesh(spat, m.black, new THREE.CylinderGeometry(.012, .012, .032, 8),
+      mesh(spat, m.gloss, new THREE.CylinderGeometry(.012, .012, .032, 8),
         [x, .165 + (x - 1.947) * .075, z * side])
     }
   }
@@ -470,7 +495,7 @@ function bumper(group, m) {
   const ridge = ([z, y], x) => [x - .105 * z ** 2, y, z]
   patch(lower, m.gloss, outline, [2.366, 2.454], ridge)
   patch(lower, m.black, outline, [0, .5, 1], ([z, y], f) =>
-    [2.298 + .146 * f - .105 * z ** 2, mix(.151, y, f), z])
+    [2.326 + .118 * f - .105 * z ** 2, mix(.151, y, f), z])
   line(lower, m.gloss, outline.map(p => ridge(p, 2.454)), .009)
   const accent = group('Satin silver diffuser insert', 'quad', [.86, -.51, 0])
   accent.userData.exhaustStep = 'insert'
@@ -489,6 +514,71 @@ function bumper(group, m) {
   }
 }
 
+// Rear axle-back assembly. The two rubber isolators per side remain on the
+// vehicle as the hangers leave with the cans. See Borla A-36105, pages 3-4.
+// https://www.borla.com/media/installation_instructions/A-36105.pdf
+function mufflers(group, m, x, y, z) {
+  function shaft(g, mat, point, length, r, count = 12) {
+    return mesh(g, mat, new THREE.CylinderGeometry(r, r, length, count), point).rotateZ(Math.PI / 2)
+  }
+  for (const side of sides) {
+    const label = side > 0 ? 'Left' : 'Right'
+    const taps = [[1.89, .397], [2.107, .688]]
+    const cradle = group(label + ' silencer supports', 'chassis', [.19, -.31, side * .35])
+    for (const [ax, az] of taps) {
+      block(cradle, m.rubber, [ax, .32, side * az], [.023, .090, .056], .01)
+      block(cradle, m.metal, [ax, .375, side * az], [.078, .055, .036])
+      for (const dy of [.299, .345]) {
+        shaft(cradle, m.rubber, [ax, dy, side * az], .025, .012, 12)
+      }
+      shaft(cradle, m.metal, [ax, .345, side * az], .064, .008)
+    }
+    shaft(cradle, m.metal, [x - .006, y, side * z], .012, .051)
+    block(cradle, m.metal, [x - .006, y, side * z], [.012, .043, .147])
+    for (const section of ['pipes', 'quad']) {
+      const quad = section === 'quad'
+      const name = label + (quad ? ' performance' : ' TRD')
+      const can = group(name + ' muffler', section, [.54, -.58, side * .467])
+      can.userData.exhaustStep = 'muffler'
+      const hardware = group(name + ' flange bolts', section, [.37, -.69, side * .74])
+      hardware.userData.exhaustStep = 'hardware'
+      const finish = quad ? m.chrome : m.metal
+      shaft(can, m.black, [x + .0015, y, side * z], .003, .047)
+      shaft(can, finish, [x + .009, y, side * z], .012, .051)
+      block(can, finish, [x + .009, y, side * z], [.012, .043, .147])
+      for (const dz of [-.056, .056]) {
+        const out = side * z + dz
+        shaft(hardware, m.metal, [x, y, out], .068, .005, 8)
+        shaft(hardware, m.metal, [x + .021, y, out], .013, .011, 6)
+        shaft(hardware, m.metal, [x - .019, y, out], .015, .011, 6)
+        shaft(hardware, m.metal, [x - .014, y, out], .003, .014, 10)
+      }
+      const center = quad ? 2.052 : 2.038
+      const length = quad ? .319 : .365
+      const width = quad ? .095 : .127
+      const height = quad ? .077 : .085
+      const lift = .242
+      const cz = side * .538
+      const start = center - length / 2
+      const end = center + length / 2
+      line(can, finish, [[x + .015, y, side * z], [x + .064, y, side * z],
+        [start - .039, lift, cz], [start, lift, cz]], .032)
+      shaft(can, finish, [center, lift, cz], length, height, 20).scale.z = width / height
+      for (const station of [start + .009, end - .009]) {
+        shaft(can, finish, [station, lift, cz], .012, height + .003, 20).scale.z = width / height
+      }
+      for (const [ax, az] of taps) {
+        line(can, finish, [[ax + .064, lift, cz], [ax + .057, .286, side * az],
+          [ax + .023, .299, side * az], [ax - .032, .299, side * az]], .007)
+        shaft(can, finish, [ax - .036, .299, side * az], .009, .01)
+      }
+      line(can, finish, [[end - .01, lift, cz], [end + .016, lift, cz],
+        [2.275, .236, side * .589], [2.304, .236, side * .589]], .032)
+      shaft(can, finish, [2.291, .236, side * .589], .012, .034)
+    }
+  }
+}
+
 function exhaust(group, m) {
   for (const side of sides) {
     const label = side > 0 ? 'Left' : 'Right'
@@ -497,7 +587,7 @@ function exhaust(group, m) {
     tip.userData.exhaustStep = twins.userData.exhaustStep = 'tip'
     const z = .589 * side
     const barrel = ([x, radius], a) => [x, .236 + Math.sin(a) * radius, z + Math.cos(a) * radius]
-    const circle = samples(28, 0, 2 * Math.PI)
+    const circle = samples(24, 0, 2 * Math.PI)
     patch(tip, m.chrome, [[2.304, .032], [2.328, .050], [2.445, .051],
       [2.452, .05], [2.453, .047], [2.447, .046]], circle, barrel)
     patch(tip, m.black, [[2.447, .046], [2.352, .045], [2.314, .027]], circle, barrel)
@@ -532,5 +622,6 @@ export function addRear({group, m}) {
   lights(group, m, true)
   wing(group, m)
   bumper(group, m)
+  mufflers(group, m, 1.665, .229, .412)
   exhaust(group, m)
 }

@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { revRpm } from './audio.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // US-market XV70 TRD. The factory interior package includes a fixed bench,
 // red webbing and stitching, paddle shifters, and a 7-inch center display.
 // https://www.toyota.com/content/dam/toyota/brochures/pdf/2022/camry_ebrochure.pdf
-export const camryDriverEye = [-0.09, 1.145, 0.393]
-export const camryDriverTarget = [-0.91, 0.901, 0.235]
+export const camryDriverEye = [-0.006, 1.116, 0.393]
+export const camryDriverTarget = [-0.91, 0.853, 0.192]
 
 const sides = [1, -1]
 const tau = 2 * Math.PI
@@ -201,7 +202,7 @@ function seats(k, m) {
       box(target, m.black, back ? 0.883 : 0.01, 0.453, z - s*0.237, 0.035, 0.08, 0.043, 0.009, -0.12)
       box(target, m.red, back ? 0.886 : 0.013, 0.494, z - s*0.237, 0.025, 0.005, 0.032)
     }
-    const belt = k.group(s > 0 ? 'Left red seat belts' : 'Right red seat belts', 'cabin', [0, 0.18, s * 0.84])
+    const belt = k.group(s > 0 ? 'Left red seat belts' : 'Right red seat belts', 'cabin', [0, 0.18, s * 0.665])
     box(belt, m.trim, 0.205, 1.168, s*0.687, 0.079, 0.061, 0.024, 0.012)
     grid(belt, m.webbing, 9, 1, (u,t) => [0.21 - 0.092*t + 0.0235*u, 1.176 - 0.892*t, s*(0.677 + 0.067*Math.min(1,t*2.55))])
     box(belt, m.metal, 0.16, 0.714, s*0.74, 0.053, 0.04, 0.013, 0.005)
@@ -282,7 +283,7 @@ function meters(rect, line, text) {
       if (major) text(String(s > 0 ? 2*i : i/10), ...radial(a,89), 3, color)
     }
     text(s > 0 ? 'MPH' : 'RPM',cx,cy-36,3)
-    line(...radial(tau*0.375,-19),...radial(tau*0.375,116), 5, scarlet)
+    if (s > 0) line(...radial(tau*0.375,-19),...radial(tau*0.375,116), 5, scarlet)
     arc(0,tau,8,12,0x25282c)
     arc(0,tau,12,2,0x80818a)
     arc(0.6,2.54,106,3,0x9899a6)
@@ -325,6 +326,37 @@ function multimedia(rect, line, text) {
   text('FM 102.7',435,137,5)
   text('PHONE',435,222,4,blue)
   text('NO DEVICE',435,261,4)
+}
+
+// Only the pointer moves. A separate two-triangle mesh avoids uploading
+// the 900 x 300 dial texture every animation frame. Its axis and pivot
+// are in cluster space so the same rotation works after material batching.
+const tachAngle = rpm => tau * (0.375 + 0.75 * rpm / 8000)
+const idleAngle = tachAngle(revRpm(0))
+function tachometer(pod, dial) {
+  dial.updateMatrix()
+  const center = V(0.006, -0.0004, 0.1152)
+  const material = new T.MeshBasicMaterial({ color: 0xfc2c36, toneMapped: false })
+  material.userData.tachNeedle = true
+  const needle = new T.PlaneGeometry(0.041, 0.0021)
+    .rotateY(Math.PI / 2).translate(0, 0, -0.026).rotateX(-idleAngle)
+    .translate(center.x, center.y, center.z).applyMatrix4(dial.matrix)
+  mesh(pod, material, needle)
+  pod.userData.tach = {
+    pivot: center.applyMatrix4(dial.matrix),
+    axis: V(1, 0, 0).applyQuaternion(dial.quaternion),
+  }
+}
+
+export function updateTach(model, rpm) {
+  const pod = model.parts.find(part => part.userData.tach)
+  if (!pod) return
+  const { pivot, axis } = pod.userData.tach
+  const needle = pod.children.find(child => child.material?.userData.tachNeedle)
+  if (!needle) return
+  const angle = tachAngle(Number.isFinite(rpm) ? T.MathUtils.clamp(rpm, 0, 8000) : revRpm(0))
+  needle.quaternion.setFromAxisAngle(axis, idleAngle - angle)
+  needle.position.copy(pivot).applyQuaternion(needle.quaternion).negate().add(pivot)
 }
 
 // The airbag, spokes and paddles share a tilted axis through the column.
@@ -396,9 +428,11 @@ function dashboard(k,m) {
   seam(dash,m.red,[[-0.62,0.854,-0.733],[-0.624,0.854,-0.52],[-0.624,0.862,-0.18]],0.0012)
   // Meter lenses sit under a projecting brow rather than on the dashboard top.
   const pod = k.group('Twin gauges and TRD meter','cabin',[-0.22,1.14,0.42])
-  const c = frame(pod,-0.608,0.841,0.393,0.246)
+  const c = frame(pod,-0.608,0.835,0.393,0.246)
+  c.scale.set(1,0.90,0.90)
   box(c,m.black,-0.045,0,0,0.096,0.154,0.379,0.025)
   mesh(c,screen(900,300,meters),new T.PlaneGeometry(0.36,0.12).rotateY(Math.PI/2),0.0045,0,0)
+  tachometer(pod,c)
   for (const s of sides) {
     ring(c,m.metal,0.007,0,s*0.1152,0.0578,0.0025)
     box(c,m.trim,0.003,0,s*0.186,0.03,0.135,0.014,0.005)

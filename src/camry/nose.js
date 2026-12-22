@@ -97,26 +97,50 @@ export function addHoodTip(bonnet, m) {
   }
 }
 
+const mouth = [[207, 702], [223, 692], [274, 628], [385, 494], [457, 405], [485, 371], [505, 351]]
+
 function cover({ group, m }) {
+  // Molded cover (TRD 52119-0X952) with a through-opening for insert
+  // 53102-06550. The upper and lower rails stay on the same part.
   const fascia = group('Sculpted front bumper cover', 'body', [-0.51, 0, 0])
-  const levels = [...depth.map(([y]) => y).filter(y => y <= 727), 270, 550, 720].sort((a, b) => a - b)
-  const w = hoodStations[0][1]
-  const rows = levels.map(h => [
-    ...outerRow(-1, h, w).slice(1).reverse(), ...centerRow(h, w), ...outerRow(1, h, w).slice(1),
-  ])
-  surface(fascia, m.paint, rows)
+  const levels = new Set([270, 550, 720, ...mouth.map(([h]) => h)])
+  for (const [h] of depth) if (h <= 727) levels.add(h)
+  const stations = [...levels].sort((a, b) => a - b).map(h =>
+    [h, sample([...mouth, [650, hoodStations[0][1]]], h)])
   for (const s of [-1, 1]) {
-    const side = hoodStations.map(([h, width]) => outerRow(s, h, width))
+    const side = [...stations, ...hoodStations.slice(1)].map(([h, width]) => outerRow(s, h, width))
     surface(fascia, m.paint, side, s < 0)
+    const edge = stations.filter(([h]) => h >= 207 && h <= 505)
+    surface(fascia, m.trim, [0, -8, -24].map(d => edge.map(([h, z]) => face(s * z, h, d))))
+  }
+  for (const range of [stations.filter(([h]) => h <= 207), stations.filter(([h]) => h >= 505)]) {
+    surface(fascia, m.paint, range.map(([h, w]) => centerRow(h, w)))
   }
 }
 
-const mouth = [[207, 702], [223, 692], [274, 628], [385, 494], [457, 405], [485, 371], [505, 351]]
+// A tapered intake behind the mesh, recessed rather than a coplanar plate.
+// Side and lower returns converge on the radiator inlet in the engine bay.
+function airDuct(throat, m) {
+  const inlet = (z, y, t) => {
+    const [x, h, w] = face(z, y, 5)
+    return [T.MathUtils.lerp(x, -2.247, t), h + (.36 - h) * .09 * t, w * (1 - .23 * t)]
+  }
+  const sections = mouth.map(([h, z]) => steps(32, t => inlet(z * (2 * t - 1), h, 1)))
+  surface(throat, m.black, sections)
+  for (const s of [-1, 1]) {
+    surface(throat, m.black, [0, 1].map(t => mouth.map(([h, z]) => inlet(s * z, h, t))), s < 0)
+  }
+  for (const i of [0, -1]) {
+    const [h, z] = mouth.at(i)
+    surface(throat, m.black, [steps(32, t => inlet(z * (2 * t - 1), h, 0)), sections.at(i)], i === 0)
+  }
+}
+
 const grilleRelief = y => sample([[204, 12], [250, 13], [433, 14], [504, 12]], y)
 function grille({ group, m }) {
   const grille = group('TRD sport mesh grille', 'body', [-0.82, 0, 0])
   const throat = group('Lower grille air duct', 'body', [-0.66, -0.08, 0])
-  loft(throat, m.black, 1, mouth.map(([h, z]) => [-z, h, 6, z, h, 6]), 64)
+  airDuct(throat, m)
   // Alternating raked openings. Welded diagonal webs catch the light on
   // the upper return of every diamond. Batch the whole matrix in one mesh.
   const cells = [], web = []
@@ -141,7 +165,10 @@ function grille({ group, m }) {
   g.setAttribute('position', new T.Float32BufferAttribute(cells.flat(), 3))
   g.setIndex(web)
   g.computeVertexNormals()
-  mesh(grille, m.gloss, g)
+  // Semi-gloss inner ribs keep the recessed grille dark under studio strips.
+  mesh(grille, new T.MeshStandardMaterial({
+    color: 0x121419, roughness: .36, metalness: .45, side: T.DoubleSide,
+  }), g)
   for (const s of [-1, 1]) {
     // Gloss black diagonal cheek and its chamfered outside return.
     const flank = [[185, 684, 758], [209, 668, 754], [233, 646, 720],
@@ -226,6 +253,23 @@ function housing(lamp, m, s) {
     const trim = Math.min((h - y) * 0.4, lower)
     return [z + dz, y + trim, h - Math.min(upper, trim), depth]
   })
+  // The dark molded casing has a deep inboard end and a shallow swept
+  // tip so the complete lamp lifts out of its pocket during a swap.
+  const edge = (z, h, t) => {
+    const [x, y, w] = face(s * z, h, 9)
+    const depth = Math.min(-1.96 - x, .14) * t
+    return [x + depth, y + (.66 - y) * .1 * t, w * (1 - .05 * t)]
+  }
+  for (const i of [1, 2]) {
+    const rim = t => wing.map(p => edge(p[0], p[i], t))
+    surface(lamp, m.black, [rim(0), rim(1)], s < 0 !== (i === 1))
+  }
+  const casing = [1, 2].map(i => wing.map(p => edge(p[0], p[i], 1)))
+  surface(lamp, m.black, casing, s > 0)
+  for (const i of [0, -1]) {
+    const [z, y, h] = wing.at(i)
+    surface(lamp, m.black, [0, 1].map(t => [edge(z, y, t), edge(z, h, t)]))
+  }
   ribbon(lamp, m.black, s, shape(0, 0, 0, 9))
   ribbon(lamp, m.trim, s, shape(0, 6, 7, 14))
   ribbon(lamp, m.black, s, shape(-1, 14, 13, 17))
@@ -289,15 +333,16 @@ function headlamp({ group, m }, s, side) {
 function showFinishes() {
   function light(color, emissive, strength) {
     const material = new T.MeshStandardMaterial({
-      color, emissive, emissiveIntensity: 0, roughness: 0.14, metalness: 0.25, side: T.DoubleSide,
+      color, emissive, emissiveIntensity: 0, roughness: 0.31, metalness: 0.14,
+      toneMapped: false, side: T.DoubleSide,
     })
     material.userData.glow = strength
     return material
   }
   return {
-    red: light(0x60030a, 0xff0011, 2.7),
-    halo: light(0x2c090f, 0xff0711, 0.68),
-    amber: light(0x974609, 0xff6802, 3.2),
+    red: light(0x60030a, 0xff0011, 1.2),
+    halo: light(0x2c090f, 0xff0711, 0.5),
+    amber: light(0x8c3c03, 0xff7702, 1.35),
   }
 }
 
@@ -330,11 +375,17 @@ function showHeadlamp({ group, m }, s, side, light) {
   }
   // Paired amber grille inserts recessed between the lower mesh surround.
   const bars = group(side + ' grille marker LEDs', 'showFront', [-0.95, -0.09, 0.08 * s])
-  for (const [z, y] of [[464, 255], [413, 299]]) {
-    const bar = [[z, y - 4, y + 4, 21], [z + 5, y - 7, y + 7, 21],
-      [z + 93, y - 7, y + 7, 21], [z + 100, y - 3, y + 3, 21]]
-    ribbon(bars, m.gloss, s, bar.map(([a, b, c, d]) => [a, b - 7, c + 7, d - 3]))
+  // A curved diffuser sits proud of the lattice. Its amber return remains
+  // visible in the three-quarter view even as the optical face foreshortens.
+  for (const [z, y] of [[485, 243], [433, 284]]) {
+    const bar = [[z, y - 4, y + 4, 28], [z + 6, y - 11, y + 11, 30],
+      [z + 53, y - 11, y + 11, 31], [z + 98, y - 11, y + 11, 31],
+      [z + 122, y - 11, y + 11, 30], [z + 129, y - 4, y + 4, 28]]
+    ribbon(bars, m.gloss, s, bar.map(([a, b, c]) => [a, b - 6, c + 6, 21]))
     ribbon(bars, light.amber, s, bar)
+    const outer = [...bar, ...bar.slice().reverse(), bar[0]]
+    surface(bars, light.amber, [0, 1].map(t => outer.map(([a, b, c, d], i) =>
+      face(s * a, i < bar.length || i === outer.length - 1 ? b : c, t ? d : 21))))
   }
 }
 
