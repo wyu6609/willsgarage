@@ -5,8 +5,13 @@ export const colors = [
   ['Titanium', '#979BA0'], ['Forest', '#275142'],
 ]
 export const mods = {
+  burble: { name: 'Overrun burbles', detail: 'Sound effect on throttle lift', seconds: .65, angle: 2.53 },
+  showFront: { name: 'Projector headlights', detail: 'Smoked lenses · amber DRLs', seconds: 2.6, angle: .51 },
+  showRear: { name: 'LED taillights', detail: 'Smoked three-bar clusters', seconds: 2.4, angle: 2.72 },
+  lip: { name: 'Duckbill spoiler', detail: 'Paint-matched trunk lip', seconds: 2.1, angle: 2.34 },
+  quad: { name: 'Quad exhaust', detail: 'Polished tips · silver diffuser', seconds: 3.6, angle: 2.76 },
   bronze: { name: 'Bronze wheels', detail: '19-inch six-spoke alloys', seconds: 3.2, angle: 1.08 },
-  lowered: { name: 'Coilovers', detail: '22 mm lower stance', seconds: 2.4, angle: 1.45 },
+  lowered: { name: 'Coilovers', detail: '22 mm lower stance', seconds: 4.5, angle: 1.36 },
   canards: { name: 'Front canards', detail: 'Gloss black fins', seconds: 1.7, angle: 0.56 },
   spats: { name: 'Rear spats', detail: 'Diffuser extensions', seconds: 1.7, angle: 2.54 },
   visors: { name: 'Rain guards', detail: 'Smoked window visors', seconds: 1.9, angle: 1.22 },
@@ -18,11 +23,18 @@ export const sections = {
   all: 'Overview', body: 'Body', wheels: 'Wheels', engine: 'V6', cabin: 'Cabin',
   aero: 'Aero', lights: 'Lights', chassis: 'Chassis',
 }
-export const family = { glass: 'body', doors: 'body', bronze: 'wheels', brakes: 'wheels',
+export const family = {
+  showFront: 'lights', frontLamps: 'lights', showRear: 'lights', rearLamps: 'lights',
+  wing: 'aero', lip: 'aero', pipes: 'chassis', quad: 'chassis',
+  struts: 'wheels', coilovers: 'wheels',
+  glass: 'body', doors: 'body', bronze: 'wheels', brakes: 'wheels',
   canards: 'aero', spats: 'aero', visors: 'aero', intake: 'engine', coldAir: 'engine' }
 export const stock = { paint: colors[0][1], ...Object.fromEntries(modIds.map(id => [id, false])) }
+export const showBuild = { ...stock, paint: colors[1][1], lowered: true, showFront: true, showRear: true,
+  lip: true, quad: true, spats: true, tint: true, burble: true }
 export const presets = [
   ['Factory', stock],
+  ['Show', showBuild],
   ['Street', { ...stock, paint: colors[1][1], lowered: true, bronze: true, visors: true, tint: true }],
   ['Track', { ...stock, paint: colors[2][1], lowered: true, coldAir: true, canards: true, spats: true }],
 ]

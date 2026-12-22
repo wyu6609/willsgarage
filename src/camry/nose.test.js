@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { addHoodTip, addNose } from './nose.js'
+
+const root = new T.Group()
+const m = Object.fromEntries(['paint', 'gloss', 'black', 'rubber', 'chrome', 'metal',
+  'trim', 'mirror', 'led', 'amber', 'red'].map(name => [name, new T.MeshStandardMaterial({ side: T.DoubleSide })]))
+function group(name, section, offset) {
+  const part = new T.Group()
+  part.name = name
+  part.userData = { section, offset }
+  root.add(part)
+  return part
+}
+addNose({ group, m })
+const hood = group('Hood', 'body', [-.75, .98, 0])
+addHoodTip(hood, m)
+root.updateMatrixWorld(true)
+
+test('front assembly fits XV70 body and matches both fender seams', () => {
+  const bounds = new T.Box3().setFromObject(root)
+  assert.ok(Math.abs(bounds.min.x + 2.4725) < .002)
+  assert.ok(bounds.min.y >= .13)
+  assert.ok(Math.abs(bounds.min.z + bounds.max.z) < .0001)
+  const edge = root.getObjectByName('Sculpted front bumper cover').children[0].geometry.attributes.position
+  const vertices = Array.from({ length: edge.count }, (_, i) => new T.Vector3().fromBufferAttribute(edge, i))
+  for (const s of [-1, 1]) {
+    for (const [y, z] of [[.165, .880], [.27, .903], [.55, .917], [.72, .912]]) {
+      const seam = new T.Vector3(-1.94, y, z * s)
+      assert.ok(vertices.some(p => p.distanceTo(seam) < .0001))
+    }
+  }
+  const lip = hood.children[0].geometry.attributes.position
+  let matches = 0
+  for (let i = 0; i < lip.count; i++) {
+    const { x, y, z } = new T.Vector3().fromBufferAttribute(lip, i)
+    if (Math.abs(x + 1.94) > .0001) continue
+    const expected = .845 - .03 * (z / .8) ** 2
+    assert.ok(Math.abs(y - expected) < .0001)
+    matches++
+  }
+  assert.ok(matches > 10)
+})
+
+// Check the first visible surface, catching lights accidentally buried inside
+// a contour change. All probes are in the car's local coordinates.
+function seen(z, y, show) {
+  const skip = show ? 'frontLamps' : 'showFront'
+  const parts = root.children.filter(g => g.userData.section !== skip)
+  const ray = new T.Raycaster(new T.Vector3(-3, y, z), new T.Vector3(1, 0, 0))
+  return ray.intersectObjects(parts, true)[0].object.material
+}
+
+test('stock lamps and show lamps have independent optics and power channels', () => {
+  for (const s of [-1, 1]) {
+    assert.equal(seen(s * .5, .689, false), m.led)
+    assert.equal(seen(s * .85, .714, false), m.amber)
+    const red = seen(s * .46, .664, true)
+    const amber = seen(s * .45, .624, true)
+    assert.ok(red.userData.glow > 0 && amber.userData.glow > 0)
+    assert.notEqual(red, amber)
+    assert.notEqual(amber, m.amber)
+    assert.equal(seen(s * .579, .673, true), red)
+    assert.equal(seen(s * .677, .685, true), red)
+    assert.equal(seen(s * .5, .255, true), amber)
+    assert.equal(seen(s * .44, .299, true), amber)
+    assert.notEqual(seen(s * .5, .255, false), amber)
+    assert.notEqual(seen(s * .44, .299, false), amber)
+  }
+})

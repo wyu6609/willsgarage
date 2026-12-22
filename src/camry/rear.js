@@ -1,0 +1,536 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+// Local coordinates are in metres. u increases towards the driver's side.
+// Above the bumper the centre of the skin belongs to the moving decklid.
+const seam = .603
+const hinge = { id: 'trunk', point: [1.6, .999, 0], axis: 'z', angle: 1.1 }
+const sides = [-1, 1]
+const mix = THREE.MathUtils.lerp
+const clamp = x => Math.max(0, Math.min(1, x))
+const samples = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => mix(a, b, i / n))
+const crown = z => .976 - .031 * (z / .8) ** 2
+
+function mesh(g, mat, geo, pos) {
+  const part = new THREE.Mesh(geo, mat)
+  if (pos) part.position.set(...pos)
+  g.add(part)
+  return part
+}
+
+function block(g, mat, pos, size, r = 0) {
+  const geo = r ? new RoundedBoxGeometry(...size, 1, r) : new THREE.BoxGeometry(...size)
+  return mesh(g, mat, geo, pos)
+}
+
+// Indexed patches keep adjoining rows tangent while separate patches define creases.
+function patch(g, mat, columns, rows, point) {
+  const coords = [], faces = [], n = columns.length
+  for (const v of rows) {
+    for (const u of columns) {
+      const i = coords.length / 3
+      coords.push(...point(u, v))
+      if (i >= n && i % n) faces.push(i - n - 1, i - n, i, i, i - 1, i - n - 1)
+    }
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(coords, 3))
+  geo.setIndex(faces)
+  geo.computeVertexNormals()
+  return mesh(g, mat, geo)
+}
+
+function line(g, mat, points, radius, closed = false) {
+  const path = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), closed)
+  mesh(g, mat, new THREE.TubeGeometry(path, Math.max(4, points.length), radius, 6, closed))
+}
+
+// Cross sections are [height, centre depth, depth lost at lid edge].
+// Anchor points on the quarter panels match the side shell at x=1.94.
+const rings = [
+  [.165, 2.330, .042], [.270, 2.411, .042],
+  [.310, 2.432, .042], [.365, 2.453, .043],
+  [.477, 2.4725, .046], [.493, 2.469, .046],
+  [.506, 2.425, .046], [.521, 2.416, .045],
+  [.550, 2.409, .045], [.640, 2.396, .045],
+  [.700, 2.401, .045], [.720, 2.417, .045],
+  [.743, 2.435, .044], [.777, 2.444, .044],
+  [.815, 2.432, .045], [.848, 2.412, .044],
+  [.864, 2.386, .043], [.905, 2.372, .042],
+  [.934, 2.359, .042], [.945, 2.345, .042],
+]
+const widths = [[.165,.88],[.27,.903],[.55,.917],[.72,.912],[.815,.895],[.945,.8]]
+
+function section(y, profile = rings) {
+  for (let i = 1; i < profile.length; i++) {
+    const b = profile[i], a = profile[i - 1]
+    if (y <= b[0]) return a.map((v, j) => mix(v, b[j], clamp((y - a[0]) / (b[0] - a[0]))))
+  }
+  return profile.at(-1)
+}
+
+// |u| <= seam follows a crowned rear face. Beyond the seam the parameter
+// sweeps around the corner, reaching the body splice at |u| = 1.
+function skin(u, y, relief = 0) {
+  const [, x, drop] = section(y)
+  const width = section(y, widths)[1]
+  const z = Math.abs(u)
+  const theta = Math.max(0, z - seam) / (1 - seam) * Math.PI / 2
+  const s = Math.sin(theta), c = Math.cos(theta)
+  const edge = Math.min(z, seam) + (width - seam) * s
+  return [
+    1.94 + (x - 1.94 - drop * (Math.min(1, z / seam) ** 2) - .045 * s) * c + relief * c,
+    y, Math.sign(u) * (edge + relief * s),
+  ]
+}
+
+const lidWidth = y => seam - .090 * (1 - clamp((y - .506) / .273)) ** 2
+const inset = (z, y) => {
+  // Stamped number plate pocket with chamfered shoulders.
+  const width = .239 + .57 * (y - .545)
+  return -.044 * clamp((width - Math.abs(z)) / .048) *
+    clamp((y - .542) / .021) * clamp((.732 - y) / .022)
+}
+const lidSkin = (z, y, relief = 0) => skin(z, y, relief + inset(z, y))
+
+function deck(group, m) {
+  const lid = group('Trunk lid and hinges', 'body', [.50, .72, 0], hinge)
+  const shoulders = group('Rear quarter returns', 'body', [.21, .12, 0])
+  const zs = samples(28, -seam, seam)
+  const deckPoint = (z, t) => {
+    const [x] = skin(z, .945)
+    if (t < 0) return [1.6, 1 - .025 * (z / seam) ** 2, z]
+    return [mix(1.94, x, t), mix(crown(z), .945, t ** 2), z]
+  }
+  const rows = [-1, 0, .38, .78, .94, 1]
+  patch(lid, m.paint, zs, rows, deckPoint)
+  patch(lid, m.interior, zs, rows, (z, t) => {
+    const [x, y] = deckPoint(z, t)
+    return [x - (t === 1 ? .052 : 0), y - .028, z]
+  })
+  patch(lid, m.paint, zs, [0, -.028], (z, dy) => [1.6, deckPoint(z, -1)[1] + dy, z])
+  const heights = rings.slice(6).map(r => r[0])
+  const lidHeights = heights.concat([.541, .562, .710, .731]).sort((a, b) => a - b)
+  patch(lid, m.paint, samples(48, -1, 1), lidHeights, (t, y) => lidSkin(t * lidWidth(y), y))
+  patch(lid, m.interior, samples(12, -1, 1), heights, (t, y) => skin(t * lidWidth(y), y, -.065))
+  patch(lid, m.trim, zs, [0, -.065], (z, r) => skin(z * lidWidth(.506) / seam, .506, r))
+  line(lid, m.rubber, zs.map(z => skin(z * lidWidth(.506) / seam, .506, .001)), .003)
+  for (const side of sides) {
+    const Z = seam * side
+    patch(lid, m.paint, [0, -.028], rows, (dy, t) => {
+      const [x, y] = deckPoint(Z, t)
+      return [x, y + dy, Z]
+    })
+    line(lid, m.rubber, rows.map(t => deckPoint(Z, t)), .0022)
+    patch(lid, m.paint, [0, -.065], heights, (r, y) => skin(side * lidWidth(y), y, r))
+    line(lid, m.rubber, heights.map(y => skin(side * lidWidth(y), y, .0015)), .003)
+    const arc = samples(16)
+    patch(shoulders, m.paint, arc, heights, (t, y) => skin(side * mix(lidWidth(y), 1, t), y))
+    patch(shoulders, m.paint, arc, rows.slice(1), (t, f) => {
+      const z = mix(seam, .8, t)
+      const [x, , end] = skin(side * mix(seam, 1, t), .945)
+      const edge = mix(crown(seam), .945, t) - .016 * t * (1 - t)
+      return [mix(1.94, x, f), mix(edge, .945, f ** 2), mix(side * z, end, f)]
+    })
+    // Body-side seal, boxed gutter and hinge arms stay visible with the lid raised.
+    patch(shoulders, m.trim, [0, -.102], heights, (r, y) => skin(side * lidWidth(y), y, r))
+    line(shoulders, m.rubber, heights.map(y => skin(side * (lidWidth(y) - .009), y, -.075)), .009)
+    block(shoulders, m.trim, [1.945, .912, .59 * side], [.693, .065, .048])
+    line(lid, m.metal, [[1.608, .96, side * .477], [1.68, .844, side * .477],
+      [1.832, .925, side * .477], [1.946, .944, side * .477]], .014)
+  }
+  block(lid, m.trim, [2.306, .875, 0], [.058, .089, .942], .018)
+  block(lid, m.metal, [2.349, .510, 0], [.049, .037, .089], .008)
+  block(lid, m.black, [2.363, .502, 0], [.031, .024, .038])
+  const bay = group('Carpeted luggage compartment', 'body', [.28, -.37, 0])
+  block(bay, m.interior, [1.855, .418, 0], [.980, .034, 1.22])
+  block(bay, m.interior, [1.555, .681, 0], [.097, .552, 1.20])
+  block(bay, m.black, [2.325, .463, 0], [.094, .079, 1.156], .008)
+  block(bay, m.trim, [2.356, .495, 0], [.067, .02, .902], .006)
+  for (const side of sides) {
+    block(bay, m.interior, [1.903, .68, side * .601], [.827, .495, .062], .018)
+    block(bay, m.trim, [1.625, .515, side * .525], [.45, .195, .136], .05)
+    block(bay, m.trim, [2.223, .661, side * .572], [.174, .47, .192], .044)
+  }
+  for (const z of samples(16, -.374, .374)) block(bay, m.black, [2.355, .506, z], [.046, .003, .008])
+  block(bay, m.black, [2.187, .437, 0], [.059, .007, .131], .003)
+  block(bay, m.trim, [2.183, .44, 0], [.019, .007, .085])
+  return lid
+}
+
+function lights(group, m, smoked) {
+  const set = smoked ? 'showRear' : 'rearLamps'
+  const inner = group(smoked ? 'Smoked double L deck lamps' : 'Decklid combination lamps',
+    set, [.82, .62, 0], hinge)
+  const garnet = new THREE.MeshStandardMaterial({
+    color: 0x700615, roughness: .19, metalness: .24, side: THREE.DoubleSide,
+  })
+  for (const side of sides) {
+    const outer = group((side > 0 ? 'Left' : 'Right') +
+      (smoked ? ' three-bar LED lamp' : ' quarter lamp'), set, [.65, .12, side * .48])
+    // Coordinates follow the stamped body contour and the opening lid cut.
+    // The nested strips form independent lens, reflector and light-guide layers.
+    function lamp(u, y, r) {
+      const z = u + lidWidth(y)
+      const dx = Math.max(0, (2.447 - .151 * Math.abs(y - .762)) - section(y)[1])
+      const taper = 1 - clamp((z - seam) / .28)
+      return skin(z * side, y, r + dx * taper)
+    }
+    function lens(g, mat, r, edge, base = false) {
+      const point = ([u, lo, hi], f) => lamp(u, mix(lo, hi, f), r)
+      patch(g, mat, edge, samples(4), point)
+      if (!base) return
+      const border = edge.map(([u, lo]) => [u, lo]).concat(
+        [...edge].reverse().map(([u, , hi]) => [u, hi]),
+        [[edge[0][0], edge[0][1]]])
+      patch(g, m.black, border, [0, 1], ([u, y], f) => f
+        ? lamp(u, y, r)
+        : skin((u + lidWidth(y)) * side, y, -.004))
+    }
+    lens(inner, m.black, .003, [
+      [-.297, .749, .754], [-.264, .719, .778], [-.218, .671, .789],
+      [-.193, .650, .792], [-.109, .648, .796], [-.003, .645, .801],
+    ], true)
+    lens(outer, m.black, .003, [
+      [.003, .645, .802], [.047, .644, .805], [.094, .644, .808],
+      [.123, .642, .808], [.143, .646, .808], [.165, .666, .808],
+      [.192, .690, .808], [.232, .720, .805], [.255, .739, .800],
+      [.284, .756, .789], [.295, .768, .778],
+    ], true)
+    if (smoked) {
+      lens(inner, m.gloss, .007, [
+        [-.288, .750, .753], [-.250, .714, .779], [-.19, .659, .787],
+        [-.098, .655, .791], [-.008, .654, .796],
+      ])
+      lens(outer, m.gloss, .007, [
+        [.008, .652, .796], [.049, .652, .799], [.089, .651, .802],
+        [.128, .649, .803], [.143, .654, .802], [.165, .676, .802],
+        [.194, .701, .801], [.225, .727, .798], [.253, .746, .794],
+        [.278, .761, .786], [.289, .768, .779],
+      ])
+      // Two inner L-guides stop on the moving lid. Three distinct blades
+      // rise from the continuous running lamp on each rear quarter.
+      for (let i = 0; i < 2; i++) {
+        const shift = .037 * i
+        lens(inner, m.tail, .013, [
+          [-.267 + shift, .749, .756], [-.249 + shift, .732, .754],
+          [-.184 + shift, .672 + shift, .700 + shift],
+          [-.159 + shift, .668 + shift, .690 + shift],
+          [-.085, .666 + shift, .687 + shift], [-.011, .665 + shift, .686 + shift],
+        ])
+      }
+      lens(outer, m.tail, .013, [[.011, .665, .686], [.064, .664, .685],
+        [.116, .664, .685], [.143, .665, .688], [.156, .677, .689]])
+      for (const start of [.022, .068, .114]) {
+        lens(outer, m.tail, .015, [
+          [start, .685, .688], [start + .012, .679, .726],
+          [start + .027, .683, .769], [start + .042, .732, .779],
+          [start + .047, .762, .780],
+        ])
+      }
+      lens(outer, garnet, .011, [
+        [.174, .711, .720], [.194, .710, .736], [.230, .738, .754],
+        [.272, .764, .77],
+      ])
+      continue
+    }
+    lens(inner, garnet, .005, [
+      [-.284, .750, .754], [-.245, .708, .778], [-.184, .659, .788],
+      [-.092, .657, .791], [-.009, .654, .795],
+    ])
+    lens(inner, m.tail, .008, [
+      [-.273, .748, .752], [-.235, .714, .747], [-.187, .671, .716],
+      [-.164, .668, .711], [-.081, .665, .705], [-.012, .663, .702],
+    ])
+    lens(inner, m.chrome, .011, [
+      [-.209, .748, .752], [-.174, .726, .755], [-.111, .722, .757],
+      [-.061, .720, .758], [-.012, .716, .760],
+    ])
+    lens(outer, garnet, .006, [
+      [.009, .653, .796], [.049, .652, .799], [.089, .651, .802],
+      [.128, .649, .803], [.143, .654, .802], [.165, .676, .802],
+      [.194, .701, .801], [.225, .727, .798], [.253, .746, .794],
+      [.278, .761, .786], [.289, .768, .779],
+    ])
+    lens(outer, m.tail, .009, [
+      [.013, .664, .702], [.047, .663, .700], [.072, .663, .696],
+      [.098, .663, .686], [.11, .662, .667],
+    ])
+    lens(outer, m.trim, .009, [
+      [.128, .667, .763], [.157, .675, .762], [.191, .701, .765],
+      [.233, .731, .769], [.27, .757, .774], [.283, .767, .775],
+    ])
+    lens(outer, m.chrome, .013, [
+      [.010, .716, .761], [.044, .713, .764], [.072, .705, .764],
+      [.094, .693, .763], [.119, .664, .762], [.142, .660, .739], [.160, .676, .692],
+    ])
+    lens(outer, m.red, .012, [
+      [.155, .710, .726], [.174, .714, .737], [.197, .724, .742],
+      [.225, .738, .749], [.245, .748, .752],
+    ])
+    for (const u of samples(14, -.17, .078)) {
+      if (Math.abs(u) < .016) continue
+      const holder = u < 0 ? inner : outer
+      const y = u < 0 ? .733 : .729
+      line(holder, m.mirror, [lamp(u, y - .006, .015), lamp(u + .004, .754, .015)], .0019)
+    }
+  }
+}
+
+// Stroked letter outlines keep the badging sharp without fonts, canvases or textures.
+const alphabet = {
+  C: [[[1, .87], [.87, 1], [.15, 1], [0, .85], [0, .15], [.15, 0], [.87, 0], [1, .13]]],
+  A: [[[0, 0], [.42, 1], [.58, 1], [1, 0]], [[.19, .38], [.81, .38]]],
+  M: [[[0, 0], [0, 1], [.5, .41], [1, 1], [1, 0]]],
+  R: [[[0, 0], [0, 1], [.84, 1], [1, .85], [1, .6], [.84, .45], [0, .45]], [[.53, .45], [1, 0]]],
+  Y: [[[0, 1], [.5, .46], [1, 1]], [[.5, .46], [.5, 0]]],
+  T: [[[0, 1], [1, 1]], [[.5, 1], [.5, 0]]],
+  D: [[[0, 0], [0, 1], [.76, 1], [1, .77], [1, .23], [.76, 0], [0, 0]]],
+}
+
+function script(g, mat, text, place, width, height, step, weight) {
+  for (const [index, letter] of [...text].entries()) {
+    const offset = (index - (text.length - 1) / 2) * step
+    for (const stroke of alphabet[letter]) {
+      const path = stroke.map(([u, v]) => new THREE.Vector3(...place(
+        offset + (u - .5) * width, (v - .5) * height)))
+      for (let j = 1; j < path.length; j++) {
+        const a = path[j - 1], b = path[j]
+        const center = a.clone().lerp(b, .5)
+        const part = block(g, mat, center.toArray(), [weight, weight, a.distanceTo(b) + weight * .79])
+        part.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.clone().sub(a).normalize())
+      }
+    }
+  }
+}
+
+function trim(lid, m) {
+  // The TRD's deck garnish has spaced black letters and a black oval emblem.
+  script(lid, m.gloss, 'CAMRY', (u, v) => skin(-u, .758 + v, .005), .042, .017, .087, .005)
+  script(lid, m.red, 'TRD', (u, v) => lidSkin(-.431 - u, .588 + v, .006), .031, .021, .037, .0055)
+  const oval = (w, h, y, r) => {
+    const pts = samples(26, 0, Math.PI * 2).slice(1).map(a => [
+      2.422 - (y + h * Math.sin(a) - .832) * .62, y + h * Math.sin(a), w * Math.cos(a),
+    ])
+    line(lid, m.gloss, pts, r, true)
+  }
+  oval(.058, .035, .835, .005)
+  oval(.017, .030, .832, .004)
+  oval(.046, .013, .850, .004)
+  // US-sized plate, a satin-black frame, polished return and four fasteners.
+  block(lid, m.black, [2.376, .632, 0], [.026, .167, .323], .012)
+  block(lid, m.chrome, [2.390, .632, 0], [.006, .154, .306], .003)
+  block(lid, m.trim, [2.394, .632, 0], [.005, .147, .298], .002)
+  script(lid, m.chrome, 'CAMRY', (u, v) => [2.399, .632 + v, -u], .033, .061, .049, .006)
+  for (const s of sides) {
+    for (const y of [.574, .690]) {
+      mesh(lid, m.metal, new THREE.CylinderGeometry(.005, .005, .006, 6),
+        [2.399, y, s * .090]).rotation.z = Math.PI / 2
+    }
+    block(lid, m.mirror, [2.397, .715, s * .102], [.022, .008, .032])
+  }
+  block(lid, m.black, [2.409, .723, 0], [.024, .022, .036], .005)
+  mesh(lid, m.glass, new THREE.SphereGeometry(.009, 12, 6), [2.421, .724, 0])
+}
+
+// Extrude a flat silhouette along a Cartesian axis. Useful for the diffuser's
+// vertical strakes, wing uprights and powder-coated aluminium extensions.
+function plate(g, mat, vertices, depth, start, normal = 'z') {
+  const shape = new THREE.Shape(vertices.map(p => new THREE.Vector2(...p)))
+  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
+  if (normal === 'y') geo.rotateX(Math.PI / 2)
+  return mesh(g, mat, geo, start)
+}
+
+function wing(group, m) {
+  const spoiler = group('TRD pedestal rear spoiler', 'wing', [.38, 1.16, 0], hinge)
+  // A sunken centre bridge transitions into two raised sections. The chord
+  // sweeps forward a little towards each endplate.
+  const stations = [
+    [0, .985], [.147, .985], [.164, .987], [.178, .994], [.214, 1.025],
+    [.228, 1.032], [.254, 1.033], [.394, 1.033], [.544, 1.032], [.695, 1.025],
+  ]
+  const chord = [
+    [0, .005], [.047, .012], [.152, .014], [.639, .018], [.977, .029],
+    [1, .026], [.981, .012], [.78, .002], [.262, -.007], [.05, -.005], [0, .005],
+  ]
+  for (const side of sides) {
+    patch(spoiler, m.gloss, chord, stations, ([f, dy], [z, y]) => [
+      2.205 + f * .207 - .072 * (z / .695) ** 2, y + dy, z * side,
+    ])
+    const z = side * .510
+    block(spoiler, m.rubber, [2.225, .958, z], [.146, .012, .041], .005)
+    plate(spoiler, m.gloss, [
+      [2.155, .962], [2.217, 1.028], [2.279, 1.042], [2.238, .99],
+      [2.291, .959], [2.286, .95], [2.169, .95],
+    ], .028, [0, 0, z - .014])
+    plate(spoiler, m.gloss, [
+      [2.112, 1.005], [2.146, 1.032], [2.338, 1.053], [2.405, 1.068],
+      [2.365, 1.016], [2.333, 1.002], [2.196, 1.001],
+    ], .016, [0, 0, side * .696 - .008])
+  }
+  block(spoiler, m.gloss, [2.285, .97, 0], [.116, .036, .300], .011)
+  block(spoiler, m.rubber, [2.291, .952, 0], [.107, .011, .316], .004)
+  const lip = group('Painted duckbill spoiler', 'lip', [.38, 1.16, 0], hinge)
+  const profile = [
+    [-.133, .002], [-.120, .013], [-.059, .023], [.026, .048],
+    [.049, .054], [.058, .051], [.054, .043], [.018, .006],
+    [.003, -.001], [-.075, -.002], [-.133, .002],
+  ]
+  const contour = ([dx, dy], z) => {
+    const x = skin(z, .945)[0]
+    const taper = 1 - .4 * (z / seam) ** 6
+    const offset = taper * dx
+    const base = mix(crown(z), .945, clamp(1 + offset / (x - 1.94)) ** 2)
+    return [x + offset, base + dy * taper, z]
+  }
+  patch(lip, m.paint, profile, samples(24, -.598, .598), contour)
+  for (const side of sides) {
+    patch(lip, m.paint, profile, [0, 1], (p, fade) =>
+      contour(p.map((n, j) => mix(n, j ? .012 : -.034, .99 * fade)), side * (.598 + .004 * fade)))
+  }
+}
+
+function bumper(group, m) {
+  const bumper = group('Rear bumper cover', 'body', [.70, -.09, 0])
+  const lower = group('TRD rear diffuser', 'aero', [.71, -.44, 0])
+  const us = [...samples(18, -1, -seam).slice(0, -1), ...samples(36, -seam, seam),
+    ...samples(18, seam, 1).slice(1)]
+  // The bumper and valance climb around both exhaust mouths. No solids
+  // intersect the dark bore even with a low camera looking up into the tip.
+  const lowerEdge = u => .291 + .038 * (1 - clamp((Math.abs(u) - .38) / .056))
+    - .101 * clamp((Math.abs(u) - .665) / .335)
+  patch(bumper, m.paint, us, [-1, 0, .20, .48, .75, .9, 1], (u, t) =>
+    t < 0 ? skin(u, mix(lowerEdge(u) - .01, .165, clamp((Math.abs(u) - .8) / .2))) :
+    skin(u, mix(lowerEdge(u), .477, t)))
+  patch(bumper, m.paint, us, [.477, .493, .506], (u, y) => skin(u, y))
+  patch(bumper, m.black, us, [.506, .483], (u, y) => skin(u, y, y === .506 ? -.005 : -.107))
+  // OEM gloss surround and the recessed, near-vertical bumper trim.
+  for (const side of sides) {
+    const vent = [[.495, .786], [.509, .785], [.569, .760], [.619, .739], [.65, .720]]
+    patch(bumper, m.black, [0, .023], vent, (du, [y, u]) => skin((u + du) * side, y, .005))
+    for (const [y, u] of vent.slice(1, -1)) {
+      line(bumper, m.trim, [skin(u * side, y, .008), skin((u + .023) * side, y, .008)], .003)
+    }
+    const reflector = [[.56, .351, .365], [.584, .342, .367], [.616, .342, .368],
+      [.655, .343, .366], [.669, .348, .352]]
+    for (const r of [.003, .007]) {
+      patch(bumper, r < .005 ? m.black : m.red, reflector, [0, .5, 1], ([u, lo, hi], h) =>
+        skin(side * u, mix(lo, hi, h) + (r < .005 ? .004 * (2 * h - 1) : 0), r))
+    }
+    // The molded lower garnish sweeps back around the wheel arch. Its
+    // bright red lip is part of the stock TRD package.
+    const rake = [
+      [.44, .315, .224], [.487, .317, .186], [.489, .318, .238],
+      [.500, .318, .274], [.526, .318, .295], [.589, .318, .302],
+      [.637, .318, .295], [.660, .318, .277], [.674, .318, .256],
+      [.680, .318, .20], [.705, .305, .203], [.746, .290, .198],
+      [.820, .264, .190], [.899, .236, .177], [.957, .246, .166], [1, .252, .165],
+    ]
+    const lip = ([u, high, low], f) => {
+      const y = mix(low, high, f)
+      const taper = clamp((.88 - u) / .165)
+      const [x, , z] = skin(side * u, y, .018 * taper + .005 * clamp((1 - u) / .04))
+      return [mix(x, 2.452 - .065 * u, clamp((.702 - u) / .06) * (1 - f)), y, z]
+    }
+    patch(lower, m.gloss, rake, [0, .24, .68, .91, 1], lip)
+    patch(lower, m.gloss, rake, [0, 1], (p, f) => {
+      const [x, y, z] = lip(p, 1)
+      return [x - .046 * f, y + .003 * f, z - side * .013 * f]
+    })
+    patch(lower, m.trim, rake, [0, 1], (p, depth) => {
+      const [x, y, z] = lip(p, 0)
+      return [Math.max(1.94, x - .119 * depth), y + .016 * depth, z - side * .003 * depth]
+    })
+    line(lower, m.red, rake.slice(9).map(p => lip(p, .032)), .004)
+    // Optional bolt-on rear spats, separate hardware from the factory trim.
+    const spat = group((side > 0 ? 'Left' : 'Right') + ' diffuser spat',
+      'spats', [.53, -.58, side * .59])
+    const plan = [[1.947, .80], [1.947, .908], [2.166, .923], [2.257, .894],
+      [2.328, .855], [2.378, .797], [2.413, .753], [2.425, .692], [2.305, .695]]
+    const extension = plate(spat, m.gloss, plan.map(([x, z]) => [x, z * side]),
+      .007, [0, .157, 0], 'y')
+    const vertices = extension.geometry.attributes.position
+    for (let i = 0; i < vertices.count; i++) {
+      vertices.setY(i, vertices.getY(i) + (vertices.getX(i) - 1.947) * .075)
+    }
+    extension.geometry.computeVertexNormals()
+    plate(spat, m.gloss, [[2.078, .161], [2.223, .221], [2.270, .222],
+      [2.25, .178]], .009, [0, 0, side * .899 - .0045])
+    for (const [x, z] of [[2.024, .851], [2.198, .821], [2.32, .75]]) {
+      mesh(spat, m.metal, new THREE.CylinderGeometry(.009, .009, .004, 6),
+        [x, .149 + (x - 1.947) * .075, z * side])
+      mesh(spat, m.black, new THREE.CylinderGeometry(.012, .012, .032, 8),
+        [x, .165 + (x - 1.947) * .075, z * side])
+    }
+  }
+  const outline = [[-.49, .173], [-.461, .249], [-.414, .324],
+    [-.395, .339], [-.329, .345], [.329, .345], [.395, .339],
+    [.414, .324], [.461, .249], [.49, .173]]
+  const ridge = ([z, y], x) => [x - .105 * z ** 2, y, z]
+  patch(lower, m.gloss, outline, [2.366, 2.454], ridge)
+  patch(lower, m.black, outline, [0, .5, 1], ([z, y], f) =>
+    [2.298 + .146 * f - .105 * z ** 2, mix(.151, y, f), z])
+  line(lower, m.gloss, outline.map(p => ridge(p, 2.454)), .009)
+  const accent = group('Satin silver diffuser insert', 'quad', [.86, -.51, 0])
+  accent.userData.exhaustStep = 'insert'
+  const silver = new THREE.MeshStandardMaterial({
+    color: 0xd8dbe0, roughness: .38, metalness: .46, side: THREE.DoubleSide,
+  })
+  patch(accent, silver, outline, [0, .13, .84, 1], ([z, y], f) => [
+    2.466 - .105 * z ** 2 + .005 * Math.sin(f * Math.PI),
+    y - .004 + .038 * f * clamp((y - .16) / .18),
+    z * (1 + .032 * f),
+  ])
+  line(accent, silver, outline.map(([z, y]) => ridge([z, y], 2.460)), .012)
+  for (const z of samples(4, -.313, .313)) {
+    plate(lower, m.gloss, [[2.105, .144], [2.399, .145], [2.447, .275],
+      [2.418, .315], [2.17, .172]], .014, [0, 0, z - .007])
+  }
+}
+
+function exhaust(group, m) {
+  for (const side of sides) {
+    const label = side > 0 ? 'Left' : 'Right'
+    const tip = group(label + ' TRD exhaust tip', 'pipes', [.85, -.29, side * .38])
+    const twins = group(label + ' twin polished tips', 'quad', [.85, -.29, side * .38])
+    tip.userData.exhaustStep = twins.userData.exhaustStep = 'tip'
+    const z = .589 * side
+    const barrel = ([x, radius], a) => [x, .236 + Math.sin(a) * radius, z + Math.cos(a) * radius]
+    const circle = samples(28, 0, 2 * Math.PI)
+    patch(tip, m.chrome, [[2.304, .032], [2.328, .050], [2.445, .051],
+      [2.452, .05], [2.453, .047], [2.447, .046]], circle, barrel)
+    patch(tip, m.black, [[2.447, .046], [2.352, .045], [2.314, .027]], circle, barrel)
+    mesh(tip, m.black, new THREE.CircleGeometry(.028, 24), [2.314, .236, z]).rotation.y = Math.PI / 2
+    // Split each stock outlet at the back of the silencer. A short Y-section
+    // feeds two 89 mm bevel-cut tips with a 5 mm gap between rolled edges.
+    for (const shift of sides) {
+      const center = z + .047 * shift
+      const bevel = ([x, r], a) => [
+        x + .007 * Math.sin(a) * clamp((x - 2.4) / .04),
+        mix(.236, .226, clamp((x - 2.304) / .06)) + r * Math.sin(a),
+        mix(z, center, clamp((x - 2.304) / .06)) + r * Math.cos(a),
+      ]
+      patch(twins, m.chrome, [[2.304, .032], [2.368, .0445], [2.447, .0445],
+        [2.456, .043], [2.456, .040], [2.451, .039]], circle, bevel)
+      patch(twins, m.black, [[2.451, .039], [2.382, .038], [2.37, .032]], circle, bevel)
+      mesh(twins, m.black, new THREE.CircleGeometry(.033, 24), [2.37, .226, center]).rotation.y = Math.PI / 2
+    }
+  }
+}
+
+// Reference photos and package details in Toyota's 2022 Camry brochure.
+// https://www.toyota.com/content/dam/toyota/brochures/pdf/2022/camry_ebrochure.pdf
+// https://www.toyotacamryparts.com/products/toyota-camry-2020-2024-trd-edition-rear-diffuser-outer-spats-v1
+// https://topspeedpro1.com/products/top-speed-pro1-toyota-camry-2-5l-3-5l-fwd-18-23-axle-back-exhaust
+// https://www.toyota.com/content/dam/toyota/brochures/pdf/accessories/MY22_Camry_Accessory_Ebrochure.pdf
+// https://tt-abc.com/products/new-accessories-for-2018-2021-toyota-camry-8th-gen-led-tail-light-assembly-se-xse-le-lexus-style
+export function addRear({group, m}) {
+  const lid = deck(group, m)
+  trim(lid, m)
+  lights(group, m, false)
+  lights(group, m, true)
+  wing(group, m)
+  bumper(group, m)
+  exhaust(group, m)
+}
