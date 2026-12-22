@@ -33,9 +33,10 @@ export function transition(build) {
 // Phase boundaries mirror the service poses in model.js. Use elapsed progress
 // in the requested direction, so removal describes the same actions in reverse.
 const stages = {
-  bronze: [[.17, 'Raising the car'], [.5, 'Pulling wheels off hubs'], [.84, 'Seating wheels on studs'], [1, 'Lowering the car']],
-  lowered: [[.17, 'Raising the car'], [.32, 'Removing wheels'], [.5, 'Freeing suspension'],
-    [.68, 'Fitting suspension'], [.84, 'Refitting wheels'], [1, 'Settling the suspension']],
+  bronze: [[.1, 'Raising the car'], [.3, 'Removing wheel nuts'], [.5, 'Pulling wheels off hubs'],
+    [.7, 'Seating wheels on studs'], [.9, 'Starting wheel nuts'], [1, 'Lowering the car']],
+  lowered: [[.1, 'Raising the car'], [.3, 'Removing wheel nuts'], [.4, 'Removing wheels'], [.5, 'Freeing suspension'],
+    [.6, 'Fitting suspension'], [.7, 'Refitting wheels'], [.9, 'Starting wheel nuts'], [1, 'Settling the suspension']],
   quad: [[.14, 'Raising the car'], [.27, 'Releasing flanges'], [.5, 'Removing mufflers'],
     [.75, 'Fitting mufflers'], [.86, 'Securing flanges'], [1, 'Lowering the car']],
   showFront: [[.15, 'Opening hood'], [.28, 'Moving bumper clear'], [.5, 'Removing headlamps'],

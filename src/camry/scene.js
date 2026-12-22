@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { studioMap, studioGrid, groundShadow } from '../studio.js'
 import { exteriorBatches } from './batches.js'
+import { createWheelService } from './wheelService.js'
 import { createLift } from './lift.js'
 import { createCamry, poseCamry, smooth } from './model.js'
 import { mods } from './config.js'
@@ -17,7 +18,8 @@ export function mountCamry(canvas, initial, events) {
   const scene = new T.Scene()
   model.lift = createLift()
   const batches = exteriorBatches(model)
-  scene.add(model.lift.root, batches.root)
+  model.tool = createWheelService()
+  scene.add(model.lift.root, model.tool.root, batches.root)
   const camera = new T.PerspectiveCamera(19, 1, .025, 160)
   camera.layers.enable(1)
   const env = studioMap()
@@ -275,6 +277,7 @@ export function mountCamry(canvas, initial, events) {
       highlight('')
       batches.dispose()
       model.lift.dispose()
+      model.tool.dispose()
       model.dispose()
       for (const mesh of [shadow, grid]) {
         mesh.geometry.dispose()

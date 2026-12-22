@@ -6,6 +6,7 @@ import { addRear } from './rear.js'
 import { addWheels } from './wheels.js'
 import { addCabin } from './cabin.js'
 import { addPowertrain } from './powertrain.js'
+import { wheelPhase } from './wheelService.js'
 import { family, stock } from './config.js'
 
 const standard = (color, roughness, metalness = 0, rest = {}) =>
@@ -129,9 +130,10 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
   install, selected = null } = {}) {
   const { parts, m, lamps } = model
   const key = install?.key
-  const t = install?.t ?? 0
-  const value = id => key === id ? smooth(t) : Number(build[id])
   const wheelWork = key === 'bronze' || key === 'lowered'
+  const progress = install?.t ?? 0
+  const t = wheelWork && model.tool ? wheelPhase(progress) : progress
+  const value = id => key === id ? smooth(t) : Number(build[id])
   const lift = wheelWork ? arch(t, .055, .18, .84, .945) : 0
   const rearLift = key === 'quad' ? arch(t, .055, .16, .84, .945) : 0
   const drop = key === 'lowered' ? smooth(t, .78, .98) : value('lowered')
@@ -139,6 +141,7 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
   const hoodLift = headlamps || key === 'coldAir' ? arch(t, 0, .16, .84, 1) : 0
   const fascia = headlamps ? arch(t, .12, .28, .72, .88) : 0
   const service = wheelWork || key === 'quad'
+  model.tool?.update(wheelWork ? progress : 0, .04 * lift)
   model.lift?.update(.085 * lift + .4 * rearLift, drop, service ? arch(t, 0, .055, .945, 1) : 0)
   m.paint.color.set(build.paint)
   m.glass.opacity = .44 + value('tint') * .4
@@ -166,6 +169,8 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
       part.visible = (focus === 'all' || category === focus) &&
         (solo ? t > 0 : gap < 1)
     }
+    if (model.tool && wheelWork && part.userData.lugs && progress > .075 && progress < .925)
+      part.visible = false
     if (!part.visible) continue
     part.position.copy(base)
     part.rotation.set(0, 0, 0)
@@ -186,7 +191,7 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
     if (key === 'lowered' && (section === 'wheels' || section === 'bronze' || part.userData.lugs)) {
       part.position.x += Math.sign(part.userData.bounds.min.x) * .48 * arch(t, .22, .33, .67, .78)
     }
-    if (wheelWork && part.userData.lugs) {
+    if (!model.tool && wheelWork && part.userData.lugs) {
       part.position.z += side * 1.04 * arch(t, .08, .31, .69, .92)
     }
     const damper = part.userData.damper

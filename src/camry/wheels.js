@@ -232,14 +232,20 @@ function rim(add, bronze) {
   add(shadow, round(5, 7, 8), ...polar(221, -1.04, 108))
 }
 
+function singleNut(add, x = 0, y = 0) {
+  add(iron, round(13.6, 3, 12), x, y, 55.5)
+  add(0x303137, round(12.1, 18, 6), x, y, 66)
+  add(0x46474f, round(9.5, 3, 10), x, y, 76)
+}
+
+export function makeServiceNut() {
+  return casting(new T.MeshStandardMaterial({
+    vertexColors: true, metalness: .57, roughness: .39, side: T.DoubleSide,
+  }), singleNut)
+}
+
 function fasteners(add) {
-  // The five 21 mm hex nuts travel independently of the exposed M12 studs.
-  for (let i = 0; i < 5; i++) {
-    const [x, y] = lug(i)
-    add(iron, round(13.6, 3, 12), x, y, 55.5)
-    add(0x303137, round(12.1, 18, 6), x, y, 66)
-    add(0x46474f, round(9.5, 3, 10), x, y, 76)
-  }
+  for (let i = 0; i < 5; i++) singleNut(add, ...lug(i))
 }
 
 function disc(add, front) {

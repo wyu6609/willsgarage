@@ -76,7 +76,7 @@ function Header({ section, add, navigate, car, changeCar }) {
             </a>
           ))}
         </nav>}
-        {camry ? <span className="wg-model-year">2022 Toyota</span> : section === 'overview' ? (
+        {camry ? <span className="wg-model-year">3D showroom</span> : section === 'overview' ? (
           <button className="secondary add wg-swap" onClick={() => changeCar('camry')}>
             <ArrowLeftRight size={17} /> Camry TRD
           </button>
