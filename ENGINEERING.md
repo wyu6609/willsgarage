@@ -1,0 +1,80 @@
+# Will's Garage | Camry TRD MVP engineering report
+
+December 21, 2026 · One-hour iteration · [Live showroom](https://wyu6609.github.io/willsgarage/?car=camry) · [Inspection](https://wyu6609.github.io/willsgarage/explodedview/?car=camry)
+
+The garage now supports a second vehicle. A new visitor sees a Wind Chill Pearl Camry with the lighting and rear treatment from the supplied examples. **Blackout** shows the dark alternative. Select **Factory** for the stock TRD comparison. The owner can mix parts, save a build, inspect its assemblies and return to Pearl without mixing the two configurations.
+
+## Scope and delivery
+
+The final one-hour stop instruction determined the time box. Work started around 8:38 p.m. Eastern. The improvement checklist and reusable prompt are in [MVP.md](MVP.md). No continuing schedule is required to use this release.
+
+| Checkpoint | Engineering decision and evidence |
+| --- | --- |
+| Start | Cloned the existing Pearl Garage history at [64d8eba](https://github.com/wyu6609/pearl-garage/commit/64d8ebaba590a8d01c828b29588fe2c5960d55db). Baseline tests passed 600/600. Original checkout remained clean. |
+| First quarter | Isolated browser keys and established a test gate on Pages. Split the model into shell, cabin, front, rear, wheels and powertrain work so each assembly could be researched and validated separately. |
+| Halfway | Integrated the independent sedan with the model picker, garage, reversible modifications, V6 sound and inspection controls. The first full release passed 643 tests. [Deployment](https://github.com/wyu6609/willsgarage/actions/runs/50951916629) |
+| Third quarter | Separated vehicle bundles, combined static finishes, corrected service paths and changed framing to follow visible parts. 649 tests passed. [Deployment](https://github.com/wyu6609/willsgarage/actions/runs/50953611013) |
+| Final quarter | Added Blackout, one-time Skip, operation labels, named-save protection and a five-lug socket pass. 654 tests passed. [Application revision](https://github.com/wyu6609/willsgarage/commit/da967a2a0158505c9999955cce342159a8e91d9d) · [Deployment](https://github.com/wyu6609/willsgarage/actions/runs/50954998705) |
+
+Development commits are on [mvp/camry-trd](https://github.com/wyu6609/willsgarage/tree/mvp/camry-trd). Passing revisions advance main by fast-forward. The Pages workflow installs locked dependencies, runs tests, builds from source and writes the deployed commit to [revision.txt](https://wyu6609.github.io/willsgarage/revision.txt). A documentation-only commit can change the deployed SHA without changing the model.
+
+## What changed
+
+- **Vehicle separation.** Each car has its own renderer, animation state and build data. Accessible links include the car ID. The RAV4 keeps its existing drive, crash, vehicle record and service features. Those modes are currently exclusive to Pearl.
+- **Showroom.** Body surfaces carry clearcoat, smoked glass and studio reflections. All four doors, hood and trunk pivot. The inner rear lamps and wing or lip follow the decklid. The upper glass spoiler remains on the body. Orbit, preset cameras, lights, zoom, spin, cabin and inspection share the same model.
+- **Builds.** Factory, Show, Street, Track and Blackout are starting points. Six swatches and custom RGB paint are separate from the 13 switches. Named saves are local. The last requested configuration survives reload, even during a transition. A second tab refreshes the named list and reads it again before a save. Blocked writes fall back to memory across vehicle switches until reload. Simultaneous conflicting writes lack transactional locking.
+- **Motion.** The renderer reconciles differences with the latest target. A second tap reverses the active part. Presets accelerate intermediate steps and skip unchanged equipment. Manual camera movement overrides the current close-up. Skip finishes the queued selection once. Instant installs persists and starts off. System reduced motion also bypasses installations.
+- **Inspection.** Seven sections plus Overview show only installed components. A selected assembly highlights and displays its name. Separation is adjustable with the slider. Hinged parts come back to their assembly positions for inspection.
+- **Audio.** A user gesture starts a synthesized 3.1-second throttle blip. The tachometer follows the same 740 to 4,780 rpm envelope. The quad exhaust changes resonance. Optional burbles appear on throttle lift. Repeated taps crossfade and switching cars releases audio resources.
+
+## Modification catalog
+
+| Choices | Simulated sequence |
+| --- | --- |
+| Projector headlights, LED taillights | Hood rises, fascia and grille move away, front lamp assemblies swap, then the bumper and hood return. Smoked triple projectors, amber guides, lower markers and three-bar rear optics follow the supplied images. |
+| Bronze wheels, coilovers | Portable lift frames move under the sills. Sockets visit the five studs at each corner in a star. Wheels move outward before the 19-inch alloy swap or damper and spring exchange. Seating runs in reverse. The coilover option settles 22 mm lower. |
+| Quad exhaust, overrun burbles, cold air intake | Rear flange hardware releases before the mufflers move down and out. The diffuser insert changes with the tips. The intake follows a separate hood-open removal and fitting path. Burbles change the sound preview. |
+| Duckbill spoiler, rear window spoiler, front canards, rear spats, rain guards, tint | A painted lip replaces the pedestal wing. The gloss glass spoiler is independent. Other pieces approach their own mounting surfaces. Visors follow door motion and tint interpolates glass opacity. |
+
+## Measurements
+
+Local Windows run with Node 22.23.5. CI uses Node 24. Reproduce with `npm ci`, `npm test`, `npm run benchmark` and `npm run build -- --outDir ../work/release`. Tests and the release build ran concurrently. Wall times vary with load.
+
+| Metric | Reference | Release |
+| --- | ---: | ---: |
+| Passing tests | 600 in 26.71 s before the fork changes | 654 in 25.23 s, zero skipped |
+| Vite build | 17.74 s at baseline | 15.75 s |
+| Entry JS, gzip | 239.86 kB in first two-car candidate | 97.94 kB |
+| Entry CSS, gzip | 24.39 kB in first two-car candidate | 9.55 kB |
+| Show meshes visible before frustum culling | 379 with independent assemblies | 158 parked |
+
+Entry JS fell **59.2%**. The browser also needs Three.js (137.79 kB gzip), the Camry scene (47.47 kB) and shared workshop utilities (5.25 kB) for a first Camry render. The larger Pearl viewer and scene load separately. Vite still warns about the 540.92 kB Three.js and 790.06 kB RAV4 scene chunks before gzip.
+
+| Preset | Assembly groups | Triangles | Detailed meshes | Parked meshes | Visible geometry MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Factory | 131 | 233,400 | 384 | 163 | 7.87 |
+| Show | 135 | 237,830 | 379 | 158 | 7.99 |
+| Street | 135 | 235,808 | 396 | 175 | 7.98 |
+| Track | 137 | 240,428 | 396 | 175 | 8.08 |
+| Blackout | 141 | 242,342 | 395 | 174 | 8.12 |
+
+The five-preset benchmark recorded 490.0 ms for initial CPU model and batch construction and 347.9 ms median for seven warm constructions. The Show mesh count dropped **58.3%**. Parking combines static geometry by material and retains the originals for selection, moving parts and disassembly. Tests compare world bounds and triangle totals by material. This trades extra retained geometry for fewer submission candidates. Rendering stops after the scene settles and resumes on input. Render resolution is capped at two device pixels per CSS pixel and about 2.6 million pixels overall.
+
+The benchmark counts visible mesh buffers, excluding hidden variants, retained source buffers, tools, textures, studio, upload, GPU work and culling. It does not establish frame rate, full memory use or end-to-end page load time.
+
+## Verification and limits
+
+- The automated suite checks all 13 forward and reverse endpoints, retargeting and skip, preset/section filtering, lower ride height, 40 stud rays across both wheel styles, socket alignment, lift contact and 123 support poses, 101 intake poses, 51 exhaust poses, instrument motion, audio behavior, routing and storage.
+- Browser checks across the iteration included 1280 × 720, 390 × 844, 375 × 667, 320 × 568 and 844 × 390 layouts. Checked light and dark finishes, drawer scroll and swipe dismissal, camera angles, panel movement, Rev, wheel and suspension sequences, named save and reload, preset changes, Skip, inspection and car switching. The last local preview showed no console errors during the wheel checks.
+- No physical iPhone or Android GPU was benchmarked. The browser viewports simulate sizes. WebGL context-loss retry was hardened by review. Forced context loss on physical devices remains untested.
+- The hand-built surfaces and mechanisms interpret photos, published dimensions and representative parts. There is no manufacturer CAD validation or full collision solver. Fasteners and installation paths are condensed. Four wheel tools run concurrently and demonstrate initial seating. Final torque, wiring, tuning and safety procedures are outside the simulation. Sound is synthesized. Use this as an interactive visualization only.
+- Next priorities are real-device frame and memory tracing, browser screenshot regression checks, calibrated body comparisons and more detailed connection paths. The [backlog](MVP.md) includes acceptance checks.
+
+## Reference trail
+
+The owner's photos set the custom styling direction. The pearl rear photo depicts a modified car. The model keeps its treatments optional. Product examples establish visual and installation cues, with no claim of verified fitment, road legality or relative market share.
+
+- [Toyota 2022 Camry brochure](https://www.toyota.com/content/dam/toyota/brochures/pdf/2022/camry_ebrochure.pdf) and [Toyota press material](https://pressroom.toyota.com/athletic-style-for-any-road-camry-adds-hybrid-nightshade-new-colors-for-2022/) cover factory TRD proportions and equipment.
+- [Camry TRD owner discussion](https://www.reddit.com/r/CamryTRD/comments/1ez6tfo), [triple-projector example](https://kuerled.com/products/2018-2024-toyota-camry-led-headlights-assembly-with-demon-eyes-and-triple-projectors), [rear lights](https://tt-abc.com/products/new-accessories-for-2018-2021-toyota-camry-8th-gen-led-tail-light-assembly-se-xse-le-lexus-style) and [rear glass spoiler](https://spoilerking.com/products/toyota-camry-2018-present-rear-window-roof-spoiler-284r) informed the options.
+- [Borla instructions](https://www.borla.com/media/installation_instructions/A-36105.pdf), [AEM intake guide](https://media.knfilters.com/prod/media/instructions/AEM-21-827_inst.pdf) and [headlamp installation example](https://www.youtube.com/watch?v=t5-EATY65uM) informed the removal order and service poses.
+- [RAYS wheel catalog](https://www.rayswheels.co.jp/assets/pdf/pages/media/archive/2024_RAYS_Summer_Catalog_EN_L.pdf#page=13), [BC Racing suspension example](https://shop.redline360.com/products/bc-racing-coilovers-toyota-camry-xse-2018-2019-c-154), [QuickJack frame manual](https://www.quickjack.com/media/wysiwyg/Manuals/QuickJack_-_Rev._B5_-_5900263_-_Nov_2022_-_EN_-_Final.pdf#page=11) and [Tire Rack wheel sequence](https://www.tirerack.com/images/pdf/TW_OwnersManual.pdf#page=8) informed wheel fit and tool motion.

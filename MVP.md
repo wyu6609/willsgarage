@@ -9,7 +9,7 @@ Aim for a release-ready mobile and desktop 3D garage. Keep the RAV4's existing f
 1. Reproduce the most important remaining issue or define a measurable acceptance test. Choose one improvement with visible user value.
 2. Make the smallest coherent change. Test the changed behavior. Check stock, modified and reverse transitions. Keep service records and saved configurations separate.
 3. Exercise the actual browser at desktop and phone widths. Check light and dark finishes, touch targets, keyboard navigation, camera clearances and reduced motion as applicable. Record what was tested and any unverified assumptions.
-4. Run `npm test` and `npm run build -- --outDir ../work/release` before publishing. Measure geometry and build cost. Keep previous passing behavior and investigate regressions before continuing.
+4. Run `npm test`, `npm run benchmark` and `npm run build -- --outDir ../work/release` before publishing. Measure geometry and build cost. Keep previous passing behavior and investigate regressions before continuing.
 5. Commit passing work to the feature branch. Publish only a verified revision to this repository's GitHub Pages through main. Confirm the deployed revision and required assets. Never push to the source garage.
 6. Update the backlog and select the next highest impact refinement without requiring another prompt. Avoid speculative churn. Stop at the deadline, on a blocker requiring user input or once acceptance criteria are satisfied. Give a report of shipped changes, evidence, measurements, limitations and remaining work.
 
@@ -24,7 +24,18 @@ Aim for a release-ready mobile and desktop 3D garage. Keep the RAV4's existing f
 
 - [x] Reproduce the baseline. 600 existing tests passed. Vite production build passed.
 - [x] Separate GitHub Pages storage keys and add a CI test gate.
-- [ ] Integrate the Camry, model picker, garage controls and per-car persistence.
-- [ ] Verify mechanical alignment, modification swaps, assembly separation and realistic finishes.
-- [ ] Check responsive behavior and runtime cost. Document reproducible evidence and outstanding issues.
-- [ ] Publish the last passing build and confirm the live revision.
+- [x] Integrate the Camry, model picker, garage controls and per-car persistence.
+- [x] Verify mechanical alignment, modification swaps, assembly separation and realistic finishes.
+- [x] Check responsive behavior and runtime cost. Document reproducible evidence and outstanding issues.
+- [x] Publish the last passing build and confirm the live revision.
+
+## Next iteration
+
+- [ ] Profile frame times, first render, memory and context recovery on an actual iPhone and a midrange Android device. Start with Show, then repeatedly switch cars and open the V6 inspection.
+- [ ] Add screenshot comparisons for stock and modified front, rear and cabin views in CI. Keep the numeric clearance tests.
+- [ ] Compare the rear quarter, door seams and lighting with calibrated photos from the same camera angle. Refine the highest visible discrepancy first.
+- [ ] Refine the intake connections, suspension mounting hardware and wiring steps. Maintain reversibility, time limits and tool clearance.
+- [ ] Profile the deferred RAV4 scene and shared Three.js chunk. Investigate finer splitting only where it improves measured load times.
+- [ ] Evaluate a separate Camry drivetrain and cockpit for driving modes. Keep RAV4-specific systems confined to Pearl.
+
+The report in [ENGINEERING.md](ENGINEERING.md) records the measurements to compare on the next run.

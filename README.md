@@ -1,27 +1,34 @@
-# Pearl Garage
+# Will's Garage
 
-**Live deployments** · [Open on Netlify](https://pearlgarage.netlify.app/) · [Open on GitHub Pages](https://wyu6609.github.io/pearl-garage/)
+[Open the Camry TRD](https://wyu6609.github.io/willsgarage/?car=camry) · [Inspect the Camry](https://wyu6609.github.io/willsgarage/explodedview/?car=camry) · [Visit Pearl](https://wyu6609.github.io/willsgarage/?car=rav4)
 
-Meet Pearl, my 2022 Toyota RAV4 Hybrid SE AWD. Explore the car in 3D, take it for a spin in Free Drive, or run a simulated crash test in the Crash Lab. Built with React and Vite.
+A two-car workshop built with React, Three.js and Vite. The 2022 Toyota Camry TRD and RAV4 Hybrid SE have separate models, moving parts and saved configurations. Use the model buttons in the header to switch. The original [Pearl Garage](https://github.com/wyu6609/pearl-garage) remains independent.
 
-The [service log](https://wyu6609.github.io/pearl-garage/service-log/) supports search, filtering by service, shop and year, and sorting by any visible column. Select a row for the work performed, available charges and record notes. On phones, expand the row to see amounts.
+## Try the Camry
 
-## Deployment notes
+1. Start with **Show** on a fresh browser. Choose **Rear** for the smoked three-bar taillights, two low spoilers and quad tips. Choose **Builds** then **Blackout** for the dark paint, triple projectors and factory wing.
+2. Under **Accessories**, tap **Bronze wheels** or **Coilovers**. Watch the car rise and the socket follow each wheel's five studs. Drag to take control of the camera. **Skip** completes this selection. **Instant installs** also skips future animations. The browser's reduced-motion setting takes priority.
+3. Select **Rev** to preview the V6 and hear the difference between the factory exhaust, quad system and optional overrun burbles. Switch to **Cabin** to watch the tachometer.
+4. Choose **Exploded view** and isolate the V6, wheels or lights. Drag the separation slider. Select a part for its name. **Garage** returns to the installed build.
 
-Both sites build and publish automatically on pushes to `main`. Each host builds from source, so you can leave the generated `docs/` files out of your commits.
+Drag to orbit and pinch or scroll to zoom. With the canvas focused, use arrow keys and plus or minus. Tap the hood, trunk or doors to open them. On a phone, swipe down on the Accessories handle to close the tray. Choose **Paint** for gloss swatches and custom RGB values. **Builds** saves named copies locally. Stock trim is available under **Factory**. **Street** and **Track** demonstrate other combinations.
 
-| Host | Live site | Deployed commit |
-| --- | --- | --- |
-| Netlify | [pearlgarage.netlify.app](https://pearlgarage.netlify.app/) | [Check revision](https://pearlgarage.netlify.app/revision.txt) |
-| GitHub Pages | [wyu6609.github.io/pearl-garage](https://wyu6609.github.io/pearl-garage/) | [Check revision](https://wyu6609.github.io/pearl-garage/revision.txt) |
+The Camry currently supports the showroom and Exploded View. Pearl retains its driving modes, Crash Lab and [service log](https://wyu6609.github.io/willsgarage/service-log/). Both are visual simulations. Dimensions and service paths are approximate.
 
-The two revisions match once both deployments finish. If they differ, check the [GitHub Pages workflow](https://github.com/wyu6609/pearl-garage/actions/workflows/pages.yml) and the [Netlify deploy history](https://app.netlify.com/projects/pearlgarage/deploys).
+## Development and publication
 
-## Local development
+Use Node.js 24 for parity with GitHub Actions. Run `npm ci`, then `npm run dev`. WebGL 2 is required for the interactive vehicles.
 
-Use Node.js 24. Run `npm ci` and `npm run dev` to start the development server. To preview a production build, run `npm run build` followed by `npm run preview`.
+```sh
+npm test
+npm run benchmark
+npm run build -- --outDir ../work/release
+npm run preview -- --outDir ../work/release
+```
 
-The build creates static entries for `explodedview/`, `service-log/`, `health/` and `recall/` so these pages support direct links and refreshes. Old hash links resolve to their matching pages.
+Keep generated files out of source commits. The [Pages workflow](https://github.com/wyu6609/willsgarage/actions/workflows/pages.yml) runs tests and builds fresh assets on pushes to `main`. Compare [revision.txt](https://wyu6609.github.io/willsgarage/revision.txt) with the commit you intended to publish. Static entry points support reloads under the repository subpath, including `explodedview/`, `service-log/`, `health/` and `recall/`.
+
+See the [engineering report](ENGINEERING.md) for performance measurements and the [one-hour iteration prompt and backlog](MVP.md) for future runs.
 
 ## Records and privacy
 
@@ -100,7 +107,7 @@ Tap **Roof tent** to install the [Prinsu platform](https://prinsu.com/product/to
 
 In **Chassis** > **Bumpers** > **Front bumper**, the painted lip above the grille, grille surround and both lower corners form one **Front bumper cover**. Tap any of these surfaces to highlight the entire cover. The black garnish, grille, side inserts and lower valance separate independently.
 
-Select **Explode** or open [Exploded view](https://wyu6609.github.io/pearl-garage/explodedview/) to separate the vehicle. Drag the separation slider or press **Assemble** to reverse the animation. Rotate and zoom as in the garage. Tap a part to highlight and identify it, then zoom toward it. A dashed line traces its travel as you adjust the slider. Both rear seatbacks are upright for inspection. Leaving inspection restores the loaded trip configuration. **Fit to view** restores the system framing. **Done** or Escape returns to the garage.
+Select **Explode** or open [Exploded view](https://wyu6609.github.io/willsgarage/explodedview/?car=rav4) to separate the vehicle. Drag the separation slider or press **Assemble** to reverse the animation. Rotate and zoom as in the garage. Tap a part to highlight and identify it, then zoom toward it. A dashed line traces its travel as you adjust the slider. Both rear seatbacks are upright for inspection. Leaving inspection restores the loaded trip configuration. **Fit to view** restores the system framing. **Done** or Escape returns to the garage.
 
 Inspection pauses the parked engine and hybrid audio. **Garage sounds** controls the separate mechanical effects for disassembly, reassembly and slider movement. The parked cycle resumes on exit with the previous ignition and mute settings.
 
