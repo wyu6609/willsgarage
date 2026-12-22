@@ -4,8 +4,8 @@ import {
   Layers3, SlidersHorizontal, Armchair, Lightbulb, Volume2, DoorOpen, CarFront,
   Paintbrush, Settings2, Bookmark, Wind, Disc3, MoveDown, Gauge, Lamp, AudioLines,
 } from 'lucide-react'
-import { read, persist } from '../storage.js'
-import { loadCamry, colors, mods, presets, sections, modIds, showBuild } from './config.js'
+import { camryStore } from './store.js'
+import { colors, mods, presets, sections, modIds } from './config.js'
 import { createRevAudio, revDuration } from './audio.js'
 
 const closed = { hood: false, trunk: false, frontLeft: false, frontRight: false, rearLeft: false, rearRight: false }
@@ -50,7 +50,7 @@ function Builds({ saved, apply, update }) {
     <form className="wg-save" onSubmit={e => {
       e.preventDefault()
       if (!name.trim() || duplicate) return
-      update({ builds: [{ name: name.trim(), build: saved.current }, ...saved.builds] })
+      update({ saveAs: name.trim() })
       setName('')
     }}>
       <input value={name} aria-label="Build name" maxLength={32} placeholder="Name this build"
@@ -62,7 +62,7 @@ function Builds({ saved, apply, update }) {
       {remove === name ? <div className="wg-confirm">Delete build?
         <button onClick={() => setRemove(null)}>Cancel</button>
         <button className="danger" onClick={() => {
-          update({ builds: saved.builds.filter(item => item.name !== name) })
+          update({ remove: name })
           setRemove(null)
         }}>Delete</button></div> : <>
         {row(name, build)}
@@ -143,7 +143,7 @@ function useShowroom(state, events, canvas) {
     import('./scene.js').then(({ mountCamry }) => {
       if (cancelled) return
       scene.current = mountCamry(canvas.current, latest.current, { ...events,
-        ready: () => setStatus('ready'), error: () => setStatus('failed') })
+        ready: () => setStatus('ready'), error: () => { events.install(''); setStatus('failed') } })
     }).catch(err => {
       console.error(err)
       if (!cancelled) setStatus('failed')
@@ -162,8 +162,7 @@ function useShowroom(state, events, canvas) {
 }
 
 export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
-  const [saved, setSaved] = useState(() => loadCamry(read('camry', { current: showBuild })))
-  const [stored, setStored] = useState(true)
+  const [{ saved, stored }, setGarage] = useState(camryStore.open)
   const [drawer, setDrawer] = useState(false)
   const [tab, setTab] = useState('Parts')
   const [spin, setSpin] = useState(false)
@@ -186,7 +185,14 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
     build, instant: saved.instant, inspecting, focus, amount, selected, spin,
     cabin: !inspecting && cabin, lights, open,
   }, { install: setInstall, toggle, select: setSelected, stop }, canvas)
-  useEffect(() => { setStored(persist('camry', saved)) }, [saved])
+  useEffect(() => {
+    function syncBuilds() {
+      const { builds } = camryStore.open().saved
+      setGarage(prev => ({ ...prev, saved: { ...prev.saved, builds } }))
+    }
+    window.addEventListener('storage', syncBuilds)
+    return () => window.removeEventListener('storage', syncBuilds)
+  }, [])
   useEffect(() => {
     stop()
     setDrawer(false)
@@ -208,9 +214,12 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
   }, [menu, drawer, cabin, inspecting, exitInspection])
-  const update = delta => setSaved(prev => ({ ...prev, ...delta }))
+  const update = delta => setGarage(camryStore.save(saved, delta))
   function apply(current) {
-    setOpen(closed)
+    // Keep the user's panel positions unless the lift or moving parts need clearance.
+    if (['quad', 'bronze', 'lowered'].some(id => build[id] !== current[id])) setOpen(closed)
+    else if (['lip', 'showRear', 'roofLip'].some(id => build[id] !== current[id]))
+      setOpen(old => ({ ...old, trunk: false }))
     setCabin(false)
     stop()
     update({ current })
@@ -269,10 +278,14 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
             onClick={() => toggle(id)}>{label}</button>)}
           <button onClick={() => { setOpen(closed); setMenu(false) }}>Close all</button>
         </div>}
-        <div className="wg-live" role="status">
-          {!stored ? 'Changes will only last this session' : inspecting ? selected :
-            sound || (install && ((build[install] ? 'Installing ' : 'Removing ') + mods[install].name.toLowerCase()))}
-        </div>
+        {install && !inspecting && status === 'ready' ?
+          <div className="wg-live wg-service">
+            <span>{install}</span>
+            <button onClick={() => scene.current?.skip()} title="Finish this build">Skip</button>
+          </div> :
+          <div className="wg-live" role="status">
+            {(inspecting ? selected : sound) || (!stored && 'Unsaved changes will reset on reload')}
+          </div>}
       </div>
       {inspecting ? <div className="wg-inspector">
         <div className="wg-sections">{Object.entries(sections).map(([id, label]) =>
@@ -297,7 +310,7 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
           <button aria-pressed={lights} onClick={() => setLights(v => !v)}><Lightbulb />Lights</button>
           <button aria-expanded={menu} onClick={() => setMenu(v => !v)}><DoorOpen />Doors</button>
           <button aria-pressed={!!sound} onClick={rev}><Volume2 />Rev</button>
-          <button className="wg-quick-builds" onClick={() => customize('Builds')}><Bookmark />Builds</button>
+          {!drawer && <button onClick={() => customize('Builds')}><Bookmark />Builds</button>}
         </div>
       </>}
     </div>

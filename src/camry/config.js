@@ -38,6 +38,7 @@ export const presets = [
   ['Show', showBuild],
   ['Street', { ...stock, paint: colors[1][1], lowered: true, bronze: true, visors: true, tint: true }],
   ['Track', { ...stock, paint: colors[2][1], lowered: true, coldAir: true, canards: true, spats: true }],
+  ['Blackout', { ...showBuild, paint: colors[2][1], canards: true, visors: true, lip: false }],
 ]
 export function cleanBuild(data) {
   const result = { ...stock }

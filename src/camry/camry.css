@@ -56,6 +56,10 @@
   text-align: center; max-width: 90%; width: max-content; pointer-events: none
 }
 .wg-live:empty { display: none }
+.wg-service { display: flex; gap: 14px; padding: 2px 2px 2px 17px; align-items: center }
+.wg-service button { color: #17181b; background: white; min-height: 40px; padding-inline: 16px;
+  border-radius: 22px; font-size: 13px; font-weight: 650; pointer-events: auto }
+.wg-service button:hover { background: #ffedf0; color: #b50015 }
 .wg-loading { bottom: 50%; display: flex; align-items: center; gap: 8px; pointer-events: auto }
 .wg-shots { display: flex; align-self: center; gap: 12px; font-size: 13px; font-weight: 550; color: #636771 }
 .wg-shots button { padding: 0 9px; min-height: 38px }
@@ -131,7 +135,7 @@
 }
 @media (max-width: 1260px) {
   .with-drawer .wg-finishes { display: none }
-  .with-drawer .wg-quick-builds, .with-drawer .wg-toolbar span { display: none }
+  .with-drawer .wg-toolbar span { display: none }
 }
 @media (max-width: 940px) {
   .wg-model-year { display: none }

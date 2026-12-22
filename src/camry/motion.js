@@ -30,6 +30,31 @@ export function transition(build) {
     return { current, active, running: !!active || modIds.some(k => current[k] !== target[k]) }
   }
 }
+// Phase boundaries mirror the service poses in model.js. Use elapsed progress
+// in the requested direction, so removal describes the same actions in reverse.
+const stages = {
+  bronze: [[.17, 'Raising the car'], [.5, 'Pulling wheels off hubs'], [.84, 'Seating wheels on studs'], [1, 'Lowering the car']],
+  lowered: [[.17, 'Raising the car'], [.32, 'Removing wheels'], [.5, 'Freeing suspension'],
+    [.68, 'Fitting suspension'], [.84, 'Refitting wheels'], [1, 'Settling the suspension']],
+  quad: [[.14, 'Raising the car'], [.27, 'Releasing flanges'], [.5, 'Removing mufflers'],
+    [.75, 'Fitting mufflers'], [.86, 'Securing flanges'], [1, 'Lowering the car']],
+  showFront: [[.15, 'Opening hood'], [.28, 'Moving bumper clear'], [.5, 'Removing headlamps'],
+    [.72, 'Fitting headlamps'], [.86, 'Refitting bumper'], [1, 'Closing hood']],
+  coldAir: [[.18, 'Opening hood'], [.5, 'Removing intake'], [.82, 'Fitting intake'], [1, 'Closing hood']],
+  showRear: [[.5, 'Removing taillights'], [1, 'Fitting taillights']],
+  lip: [[.5, 'Removing spoiler'], [1, 'Fitting spoiler']],
+}
+export function serviceLabel(active, target, openHood = false) {
+  if (!active) return ''
+  const { key, t } = active
+  const fitting = target[key]
+  const progress = fitting ? t : 1 - t
+  const phase = stages[key]?.find(([end]) => progress <= end)?.[1]
+  if (phase && !(openHood && phase.endsWith('hood'))) return phase
+  if (key === 'burble') return fitting ? 'Burbles on' : 'Burbles off'
+  return (fitting ? 'Fitting ' : 'Removing ') + mods[key].name.toLowerCase()
+}
+
 export function approach(from, to, fraction, epsilon = .0005) {
   return Math.abs(from - to) < epsilon ? to : from + (to - from) * fraction
 }

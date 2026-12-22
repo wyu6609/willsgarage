@@ -7,7 +7,7 @@ import { mods } from './config.js'
 import { revDuration, revRpm } from './audio.js'
 import { camryDriverEye, camryDriverTarget, updateTach } from './cabin.js'
 import { createFrame } from './framing.js'
-import { approach, limit, nearerAngle, transition, views } from './motion.js'
+import { approach, limit, nearerAngle, transition, views, serviceLabel } from './motion.js'
 
 export function mountCamry(canvas, initial, events) {
   const model = createCamry()
@@ -51,7 +51,7 @@ export function mountCamry(canvas, initial, events) {
   let wantAngle = angle, wantElevation = elevation, zoom = 1, wantZoom = 1
   let amount = 0, lights = +state.lights, radius = 0
   let revStart = null
-  let manual = false
+  let manual = false, skipRequested = false, label = ''
   let working = '', dragged = false, selection = '', highlights = []
   const wake = () => {
     if (!frame && alive && !document.hidden) frame = requestAnimationFrame(paint)
@@ -99,12 +99,18 @@ export function mountCamry(canvas, initial, events) {
     last = now
     const { build, instant, inspecting, focus, selected, spin, cabin } = state
     const step = motion.matches ? 1 : 1 - Math.exp(-dt * 10)
-    const { current, active, running } = advance(build, dt, instant || inspecting || motion.matches)
+    const { current, active, running } = advance(build, dt, skipRequested || instant || inspecting || motion.matches)
+    skipRequested = false
+    const phase = serviceLabel(active, build, state.open.hood)
+    // Keep Skip mounted between consecutive steps in a preset.
+    if (phase !== label && (phase || !running)) {
+      label = phase
+      events.install(phase)
+    }
     const task = active?.key || ''
     if (task !== working) {
       manual = false
       working = task
-      events.install(task)
       if (task && !cabin) {
         wantAngle = nearerAngle(angle, mods[task].angle)
         wantElevation = task === 'coldAir' ? .72 : task === 'quad' ? .08 : .18
@@ -234,12 +240,19 @@ export function mountCamry(canvas, initial, events) {
     e.preventDefault()
   })
   listen(document, 'visibilitychange', wake)
-  listen(canvas, 'webglcontextlost', e => { e.preventDefault(); events.error() })
+  listen(canvas, 'webglcontextlost', e => {
+    e.preventDefault()
+    alive = false
+    cancelAnimationFrame(frame)
+    observer.disconnect()
+    events.error()
+  })
   const observer = new ResizeObserver(size)
   observer.observe(canvas)
   size()
   return {
     view, scale,
+    skip() { skipRequested = true; wake() },
     rev() { revStart = performance.now(); wake() },
     update(next) {
       if (next.cabin !== state.cabin || next.inspecting !== state.inspecting) {
