@@ -21,8 +21,8 @@ export const mods = {
 }
 export const modIds = Object.keys(mods)
 export const sections = {
-  all: 'Overview', engine: 'V6', suspension: 'Suspension', wiring: 'Wiring', exhaust: 'Exhaust',
-  bay: 'Engine bay', wheels: 'Wheels', body: 'Body', lights: 'Lights', chassis: 'Chassis', cabin: 'Cabin', aero: 'Aero',
+  all: 'Overview', chassis: 'Chassis', engine: 'V6', suspension: 'Suspension', wiring: 'Wiring', exhaust: 'Exhaust',
+  bay: 'Engine bay', wheels: 'Wheels', body: 'Body', lights: 'Lights', cabin: 'Cabin', aero: 'Aero',
 }
 export const family = {
   showFront: 'lights', frontLamps: 'lights', showRear: 'lights', rearLamps: 'lights',

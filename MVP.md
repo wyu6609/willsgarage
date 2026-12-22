@@ -36,6 +36,13 @@ Aim for a release-ready mobile and desktop 3D garage. Keep the RAV4's existing f
 - [x] Add section cameras, an assembly picker, red displacement guides and isolation. Check guide anchors at both ride heights.
 - [x] Verify 674 tests and a production build. Measure all six presets and record the increase in geometry cost.
 
+## Shared garage and rear profile
+
+- [x] Keep the same header, stage, dock, workshop and service layout for both vehicles. Check desktop and narrow phone geometry.
+- [x] Match factory dimensions and axle centers. Add subframes and floor bracing to the chassis inspection.
+- [x] Rebuild the rear glass, quarters, lid, lamps and lower fascia. Add Rear ¾, check both presets and test the adjoining seams.
+- [x] Pass 690 tests and build the site. Record CPU and mesh results for the six presets.
+
 ## Next iteration
 
 - [ ] Profile frame times, first render, memory and context recovery on an actual iPhone and a midrange Android device. Start with Show, then repeatedly switch cars and open the V6 inspection.

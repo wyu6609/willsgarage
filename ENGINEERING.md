@@ -4,7 +4,28 @@ December 21, 2026 · One-hour iteration · [Live showroom](https://wyu6609.githu
 
 The garage now supports a second vehicle. A new visitor sees a Wind Chill Pearl Camry with the lighting and rear treatment from the supplied examples. **Blackout** shows the dark alternative. Select **Factory** for the stock TRD comparison. The owner can mix parts, save a build, inspect its assemblies and return to Pearl without mixing the two configurations.
 
-## Reference follow-up | current release
+## Shared garage and TRD body revision
+
+**Using the update.** Use the header switch on Overview. Both cars now use the same header, model heading, camera tools, workshop, navigation, mileage and service layout. The Camry has Rev V6 in the position of Pearl's Drive control. Logs, readings and saved builds stay separate. For the new rear, choose **Exterior > Rear ¾** or **Rear**. Compare **Accessories > Presets > Factory** with **Show**. Choose **Exploded view > Chassis** for the underbody.
+
+**Geometry.** The opening of the grille, swept lamp pockets, splitter, roof crown, glass, beltline, skirt and wheel tracks changed together. The longer rear glass runs into the trunk lid between wider pillars. The lid carries its inner lamps, badge and fitted spoiler. The outer lamps wrap around fixed quarters. The curved rear bumper and diffuser clear both exhaust options. Three floor braces, the No. 5 crossmember, rear-seat V-bracing, formed subframes and a pressed tunnel are part of the inspection model.
+
+**Scale.** In the Factory pose the assembled vertices match the [2022 owner's manual, printed page 574](https://www.manuals.co.uk/toyota/camry-2022/manual?p=575) to the nearest millimeter. Length is 4,944 mm, body width excluding mirrors is 1,856 mm and height is 1,430 mm. The axle center distances are 2,825 mm longitudinally and 1,590 / 1,595 mm across the front and rear. These dimensions apply to stock wheels and ride height. The [Toyota TRD brochure](https://www.toyota.com/content/dam/toyota/brochures/pdf/2022/camry_ebrochure.pdf), [floor sheet-metal diagrams](https://www.toyotapartsdeal.com/parts-list/2022-toyota-camry-nap/body/floor_pan_lower_back_panel.html), [side profile](https://www.groovecar.com/inventory/2022-toyota-camry-trd-6071347.html), [rear photographs](https://www.fontanamotorsdirect.com/pre-owned-cars/detail/2022-Toyota-Camry/1373393) and supplied examples guided the surfaces. Curvature, hardpoints and installation paths are visual estimates. This is not OEM CAD.
+
+**Verification.** 690 tests passed. Vite production build passed. New regression checks measure the assembled envelope, wheel centers and 30 rear seam positions. The stock and quad tip clearance tests include the moving mufflers. In-browser switching at 375 × 667 and 1280 × 800 kept the same header, stage, dock and summary coordinates. Inspection tabs now scroll on narrow displays. Both final rear treatments were checked with software renders after browser access was interrupted. Final WebGL lighting and physical-phone performance still need a check.
+
+| Preset | Assemblies | Triangles | Full meshes | Parked meshes | Visible buffers (MB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Factory | 209 | 282,768 | 484 | 187 | 9.70 |
+| Show | 213 | 287,342 | 477 | 180 | 9.83 |
+| Street | 213 | 285,176 | 496 | 199 | 9.81 |
+| Track | 215 | 289,796 | 496 | 199 | 9.91 |
+| Blackout | 219 | 291,650 | 493 | 196 | 9.94 |
+| Silver | 209 | 282,768 | 484 | 187 | 9.70 |
+
+Node v22.23.5 took 927 ms on the first model setup and a median 621 ms across seven warm builds while other checks were running. The benchmark excludes environment, textures and GPU work. These results measure CPU setup and geometry only. The sections below describe earlier iterations.
+
+## Earlier reference follow-up
 
 The owner supplied five additional body views and ten parts diagrams after the timed session. This separate pass updates the surfaces and the inspection model. The drawings illustrate several configurations. The Factory build keeps the 3.5 L V6 and dual outlets, with a quad system available separately. Part groups are selectable units in the visualization. They do not represent individual orderable Toyota parts.
 

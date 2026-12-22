@@ -1,7 +1,8 @@
 import { garageBase } from './routes.js'
 import React, { useRef, useEffect } from 'react'
 import { ChevronRight, X } from 'lucide-react'
-import { INTERVAL, LAST_ODO, LAST_SERVICE, records } from './data'
+import { LAST_ODO, LAST_SERVICE, records } from './data'
+import { intervalForecast } from './camry/records.js'
 export const fmt = (n) => Math.round(n).toLocaleString('en-US')
 export const money = (n) =>
   n == null
@@ -19,31 +20,7 @@ export function forecast(odo, custom) {
   const recent = custom
     .filter((x) => x.type === 'Maintenance' && Number.isFinite(x.odo) && x.date > LAST_SERVICE)
     .sort((a, b) => b.date.localeCompare(a.date) || b.odo - a.odo)[0]
-  const last = recent || { odo: LAST_ODO, date: LAST_SERVICE }
-  const target = last.odo + INTERVAL
-  const remaining = Math.max(0, target - odo.miles)
-  const used = Math.max(0, odo.miles - last.odo)
-  const progress = Math.min(100, (used / INTERVAL) * 100)
-  const projection = new Date(odo.date + 'T12:00:00')
-  projection.setDate(projection.getDate() + Math.ceil((remaining / Math.max(1, odo.annual)) * 365))
-  const checkpoint = new Date(last.date + 'T12:00:00')
-  const day = checkpoint.getDate()
-  checkpoint.setDate(1)
-  checkpoint.setMonth(checkpoint.getMonth() + 6)
-  checkpoint.setDate(
-    Math.min(day, new Date(checkpoint.getFullYear(), checkpoint.getMonth() + 1, 0).getDate()),
-  )
-  const label = (dt) =>
-    dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-  return {
-    target,
-    remaining,
-    progress,
-    used,
-    last,
-    estimated: label(projection),
-    checkpoint: label(checkpoint),
-  }
+  return intervalForecast(odo, recent || { odo: LAST_ODO, date: LAST_SERVICE })
 }
 export function Photo({ name, alt = '', className = '' }) {
   return (

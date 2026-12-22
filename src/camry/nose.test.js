@@ -20,7 +20,7 @@ root.updateMatrixWorld(true)
 
 test('front assembly fits XV70 body and matches both fender seams', () => {
   const bounds = new T.Box3().setFromObject(root)
-  assert.ok(Math.abs(bounds.min.x + 2.4725) < .002)
+  assert.ok(Math.abs(bounds.min.x + 2.472) < .00035)
   assert.ok(bounds.min.y >= .13)
   assert.ok(Math.abs(bounds.min.z + bounds.max.z) < .0001)
   const panels = root.children.filter(g => g.name === 'Sculpted front bumper cover' ||
@@ -67,7 +67,7 @@ function seen(z, y, show) {
   const skip = show ? 'frontLamps' : 'showFront'
   const parts = root.children.filter(g => g.userData.section !== skip)
   const ray = new T.Raycaster(new T.Vector3(-3, y, z), new T.Vector3(1, 0, 0))
-  return ray.intersectObjects(parts, true)[0].object.material
+  return ray.intersectObjects(parts, true).find(hit => !hit.object.material.transparent).object.material
 }
 
 test('stock lamps and show lamps have independent optics and power channels', () => {
@@ -122,5 +122,34 @@ test('both metal wings sit above the painted return and the grille stays dark', 
     assert.ok(mesh.material.isMeshBasicMaterial)
     assert.ok(mesh.material.color.getHex() <= 0x101010)
     assert.equal(mesh.material.opacity, 1)
+  }
+})
+
+test('factory clear covers sit in front of the reflectors, projectors and side markers', () => {
+  const stock = root.children.filter(g => g.userData.section === 'frontLamps')
+  for (const s of [-1, 1]) {
+    for (const [z, y] of [[.46, .65], [.59, .663], [.74, .683], [.85, .714]]) {
+      const ray = new T.Raycaster(new T.Vector3(-3, y, s * z), new T.Vector3(1, 0, 0))
+      const hits = ray.intersectObjects(stock, true)
+      const surface = hits[0]
+      const optic = hits.find(hit => !hit.object.material.transparent)
+      assert.ok(surface.object.material.transparent)
+      assert.ok(optic.distance - surface.distance > .001)
+    }
+  }
+})
+
+test('assembled front has continuous opaque coverage across the hood, lamp and fender joins', () => {
+  for (const skip of ['showFront', 'frontLamps']) {
+    const parts = root.children.filter(g => ![skip, 'canards'].includes(g.userData.section))
+    for (const side of [-1, 1]) {
+      for (const y of [.64, .673, .702, .728, .739, .762, .781]) {
+        for (const z of [.311, .336, .437, .512, .581, .672, .75, .803, .871]) {
+          const ray = new T.Raycaster(new T.Vector3(-3, y, side * z), new T.Vector3(1, 0, 0))
+          const hits = ray.intersectObjects(parts, true)
+          assert.ok(hits.some(hit => !hit.object.material.transparent), 'gap at ' + y + ',' + side * z)
+        }
+      }
+    }
   }
 })

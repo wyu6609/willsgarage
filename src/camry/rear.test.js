@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { addRear } from './rear.js'
-import { addShell } from './shell.js'
+import { addShell, rearWindow } from './shell.js'
 import { family, stock, showBuild } from './config.js'
 import { installed, poseCamry } from './model.js'
 
@@ -50,6 +50,56 @@ test('rear sections have finite geometry, distinct part IDs and restrained mesh 
   }
 })
 
+test('TRD bumper sets the overall length, with wraparound lamp pairs above the plate pocket', () => {
+  const bumper = bounds(parts.find(g => g.name === 'Rear bumper cover'))
+  assert.ok(near(bumper.max.x, 4.944 / 2))
+  const lid = parts.find(g => g.name === 'Trunk lid and hinges')
+  lid.updateMatrixWorld(true)
+  const ray = new THREE.Raycaster(new THREE.Vector3(3, .707, 0), new THREE.Vector3(-1, 0, 0))
+  const recess = ray.intersectObject(lid)[0].point.x
+  ray.ray.origin.y = .845
+  assert.ok(ray.intersectObject(lid)[0].point.x > recess + .035)
+  for (const section of ['rearLamps', 'showRear']) {
+    const banks = select(section).filter(g => !g.userData.pivot).map(bounds)
+    assert.ok(near(banks[0].min.z, -banks[1].max.z))
+    for (const bank of banks) {
+      assert.ok(bank.min.x < 2.10 && bank.max.x > 2.40)
+      assert.ok(bank.max.y > .89 && bank.max.y < .91)
+      assert.ok(bank.min.y > .71 && bank.min.y < .73)
+    }
+  }
+})
+
+test('both quarter panels meet the bumper and upper deck without the former step', () => {
+  const shell = {}
+  addShell({ m, group(name) { return (shell[name] = new THREE.Group()) } })
+  const returns = parts.find(g => g.name === 'Rear quarter returns')
+  const cover = parts.find(g => g.name === 'Rear bumper cover')
+  const ray = new THREE.Raycaster()
+  for (const side of [1, -1]) {
+    const label = side > 0 ? 'Left' : 'Right'
+    const flank = shell[label + ' quarter panel and front wing']
+    const sail = shell[label + ' C-pillar and deck return']
+    for (const o of [returns, cover, flank, sail]) o.updateMatrixWorld(true)
+    for (const y of [.21, .27, .45, .607, .689, .72, .825, .88, .945, .986]) {
+      function edge(group, x) {
+        ray.set(new THREE.Vector3(x, y, side * 1.2), new THREE.Vector3(0, 0, -side))
+        return ray.intersectObject(group).find(h => h.object.material === m.paint)?.point.z
+      }
+      const gap = Math.abs(edge(flank, 1.9399) - edge(y < .58 ? cover : returns, 1.9401))
+      assert.ok(gap < .002, label + ' quarter gap at ' + y + ' m was ' + gap)
+    }
+    for (const z of [.61, .66, .7, .75, .79]) {
+      function deck(group, x) {
+        ray.set(new THREE.Vector3(x, 1.5, z * side), new THREE.Vector3(0, -1, 0))
+        return ray.intersectObject(group).find(h => h.object.material === m.paint)?.point.y
+      }
+      const step = Math.abs(deck(sail, 1.9399) - deck(returns, 1.9401))
+      assert.ok(step < .001, label + ' deck step at ' + z + ' m was ' + step)
+    }
+  }
+})
+
 test('decklid, wing options and inner lights move together and leave a usable trunk opening', () => {
   const lid = parts.find(g => g.name === 'Trunk lid and hinges')
   const pivot = lid.userData.pivot
@@ -68,7 +118,20 @@ test('decklid, wing options and inner lights move together and leave a usable tr
     }
   }
   assert.ok(raised.min.y > .95 && raised.max.y > 1.64)
-  assert.ok(near(bounds(lid).max.y, 1))
+  // Compare the pressed leading edge itself with the backlight. A whole-lid
+  // bounding box would also include unrelated creases, seals and hardware.
+  const metal = lid.children.filter(mesh => mesh.material === m.paint)
+  const positions = metal.map(mesh => mesh.geometry.attributes.position)
+  for (const u of [-1, -.5, 0, .5, 1]) {
+    const edge = new THREE.Vector3(...rearWindow(u, 1))
+    assert.ok(positions.some(p => {
+      for (let i = 0; i < p.count; i++) {
+        if (point.fromBufferAttribute(p, i).distanceTo(edge) < .0001) return true
+      }
+      return false
+    }), 'Missing lid-to-backlight contact at ' + u)
+  }
+  assert.ok(near(pivot.point[0], rearWindow(0, 1)[0]))
   for (const section of ['wing', 'lip']) assert.deepEqual(select(section)[0].userData.pivot, pivot)
   for (const section of ['rearLamps', 'showRear']) {
     const clusters = select(section)
@@ -145,9 +208,9 @@ test('roof spoiler tracks actual heated glass, with room for seals, shark fin an
   const roof = shell['Midnight Black roof']
   const lip = bounds(visor)
   assert.ok(lip.min.x > bounds(roof).max.x - .05)
-  assert.ok(lip.max.x < .90 && lip.max.y < 1.35)
+  assert.ok(lip.max.x < 1.145 && lip.max.y < 1.41)
   assert.ok(lip.max.z - lip.min.z > 1.16 && lip.max.z - lip.min.z < 1.20)
-  for (const g of [...select('wing'), ...select('lip')]) assert.ok(bounds(g).min.x > lip.max.x + 1.2)
+  for (const g of [...select('wing'), ...select('lip')]) assert.ok(bounds(g).min.x > lip.max.x + .98)
   const glass = rear.children.find(mesh => mesh.material === m.glass)
   const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0))
   let min = Infinity, max = 0, contact = 0

@@ -12,12 +12,16 @@ import { read, persist } from './storage'
 import { garageBase, parseRoute, routePath } from './routes.js'
 
 import { carFromLocation, modelUrl } from './camry/config.js'
-import { CamryViewer } from './camry/CamryViewer'
+import { CAMRY_ODO, camryReading, camryForecast, camryHistory } from './camry/records.js'
+import './viewer.css'
+import './exploded.css'
+import './drive.css'
+import './garageDock.css'
 import './camry/camry.css'
 
 function currentCar(route) {
-  return route === 'overview' || route === 'exploded'
-    ? carFromLocation(location, read('car')) : 'rav4'
+  // Old unqualified service bookmarks belong to Pearl.
+  return carFromLocation(location, route === 'overview' || route === 'exploded' ? read('car') : 'rav4')
 }
 
 const sections = [
@@ -54,7 +58,7 @@ function Header({ section, add, navigate, car, changeCar }) {
     }
   }
   return (
-    <header className={camry ? 'wg-header' : 'wg-pearl'}>
+    <header>
       <div className="header-inner">
         <a className="brand" {...link('overview')}>
           <span>
@@ -62,23 +66,20 @@ function Header({ section, add, navigate, car, changeCar }) {
           </span>
           Will’s Garage
         </a>
-        {camry ? (
-          <div className="wg-switch" role="group" aria-label="Select vehicle">
-            <button aria-pressed="true" onClick={() => navigate('overview')}>Camry TRD</button>
-            <button aria-pressed="false" onClick={() => changeCar('rav4')}>RAV4 Hybrid</button>
-          </div>
-        ) : <nav aria-label="Garage">
+        <nav aria-label="Garage">
           {sections.map(([id, full, short, Icon]) => (
             <a key={id} {...link(id)} aria-current={section === id ? 'page' : undefined}>
               <Icon size={22} />
               <span className="full">{full}</span>
-              <span className="short">{short}</span>
+              <span className="short">{id === 'overview' && camry ? 'Camry' : short}</span>
             </a>
           ))}
-        </nav>}
-        {camry ? <span className="wg-model-year">3D showroom</span> : section === 'overview' ? (
-          <button className="secondary add wg-swap" onClick={() => changeCar('camry')}>
-            <ArrowLeftRight size={17} /> Camry TRD
+        </nav>
+        {section === 'overview' ? (
+          <button type="button" className="secondary add wg-swap"
+            title={camry ? 'Switch to RAV4 Hybrid' : 'Switch to Camry TRD'}
+            onClick={() => changeCar(camry ? 'rav4' : 'camry')}>
+            <ArrowLeftRight size={17} /> {camry ? 'RAV4 Hybrid' : 'Camry TRD'}
           </button>
         ) : <button className="primary add" onClick={add}>
           <Plus size={18} strokeWidth={2.1} />
@@ -102,22 +103,33 @@ function App() {
   const section = inspecting ? 'overview' : route
   // Only a full page load on Overview should start the intro.
   const [showIntro, setShowIntro] = useState(route === 'overview')
-  const [odo, setOdo] = useState(() =>
-    read('odo', { miles: BASE_ODO, date: BASE_DATE, annual: ANNUAL_MILES }),
-  )
-  const [custom, setCustom] = useState(() => read('custom', []))
+  const camry = car === 'camry'
+  const odoKey = camry ? 'camryOdo' : 'odo'
+  const recordsKey = camry ? 'camryRecords' : 'custom'
+  const [readings, setReadings] = useState(() => ({
+    odo: read('odo', { miles: BASE_ODO, date: BASE_DATE, annual: ANNUAL_MILES }),
+    camryOdo: read('camryOdo', CAMRY_ODO),
+  }))
+  const [logs, setLogs] = useState(() => ({
+    custom: read('custom', []),
+    camryRecords: camryHistory(read('camryRecords', [])),
+  }))
+  const odo = readings[odoKey], custom = logs[recordsKey]
+  const setOdo = value => setReadings(prev => ({ ...prev, [odoKey]: value }))
+  const setCustom = value => setLogs(prev => ({ ...prev, [recordsKey]: value }))
   const [modal, open] = useState(null)
   const [toast, message] = useState('')
   const [initialId, focusRow] = useState(null)
   const [removal, selectRemoval] = useState(null)
   const [revision, refresh] = useState(0)
-  const all = [...custom, ...records].sort((a, b) => b.date.localeCompare(a.date))
-  const plan = forecast(odo, custom)
+  const all = camry ? camryHistory(custom) : [...custom, ...records].sort((a, b) => b.date.localeCompare(a.date))
+  const plan = camry ? camryForecast(odo, custom) : forecast(odo, custom)
   const close = () => open(null)
   function syncRoute() {
     const next = readRoute()
     const vehicle = currentCar(next)
     setCar(vehicle)
+    selectRemoval(null)
     persist('car', vehicle)
     setShowIntro(false)
     setRoute(next)
@@ -180,8 +192,8 @@ function App() {
     const data = new FormData(e.currentTarget)
     const miles = Number(data.get('miles')),
       annual = Number(data.get('annual'))
-    const next = { miles, annual, date: data.get('date') }
-    const saved = persist('odo', next)
+    const next = { miles, annual: annual || null, date: data.get('date') }
+    const saved = persist(odoKey, next)
     setOdo(next)
     close()
     message(
@@ -211,11 +223,12 @@ function App() {
       image: type === 'Tires' ? 'tire' : type === 'Recall' ? 'hybrid' : 'oil',
     }
     const next = [entry, ...custom]
-    let saved = persist('custom', next)
+    let saved = persist(recordsKey, next)
     setCustom(next)
-    if (odoValue != null && odoValue > odo.miles && date >= odo.date) {
-      const updated = { ...odo, miles: odoValue, date }
-      saved = persist('odo', updated) && saved
+    const updated = camry ? camryReading(odo, entry)
+      : odoValue != null && odoValue > odo.miles && date >= odo.date ? { ...odo, miles: odoValue, date } : odo
+    if (updated !== odo) {
+      saved = persist(odoKey, updated) && saved
       setOdo(updated)
     }
     openRecord(entry.id)
@@ -225,7 +238,7 @@ function App() {
   }
   function deleteEntry() {
     const next = custom.filter((r) => r.id !== removal)
-    const saved = persist('custom', next)
+    const saved = persist(recordsKey, next)
     setCustom(next)
     close()
     message(
@@ -234,12 +247,12 @@ function App() {
   }
   function exportLog() {
     const blob = new Blob(
-      [JSON.stringify({ vehicle: 'Pearl · 2022 RAV4 Hybrid SE', mileage: odo, records: all }, null, 2)],
+      [JSON.stringify({ vehicle: camry ? '2022 Toyota Camry TRD' : 'Pearl · 2022 RAV4 Hybrid SE', mileage: odo, records: all }, null, 2)],
       { type: 'application/json' },
     )
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = 'pearl-maintenance.json'
+    a.download = camry ? 'camry-trd-maintenance.json' : 'pearl-maintenance.json'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 5000)
   }
@@ -247,11 +260,10 @@ function App() {
   return (
     <>
       <Header navigate={navigate} section={section} add={() => open('entry')} car={car} changeCar={changeCar} />
-      <main key={section} className={car === 'camry' ? 'wg-main' : undefined}>
-        {car === 'camry' && <CamryViewer inspecting={inspecting}
-          enterInspection={() => navigate('exploded')} exitInspection={exitInspection} />}
-        {section === 'overview' && car === 'rav4' && (
+      <main key={section}>
+        {section === 'overview' && (
           <Overview
+            car={car}
             showIntro={showIntro}
             inspecting={inspecting}
             enterInspection={() => navigate('exploded')}
@@ -266,6 +278,7 @@ function App() {
         {section === 'maintenance' && (
           <ServiceLog
             key={revision}
+            car={car}
             records={all}
             download={exportLog}
             open={open}
@@ -276,8 +289,8 @@ function App() {
             }}
           />
         )}
-        {section === 'health' && <Health odo={odo} openRecord={openRecord} />}
-        {section === 'recall' && <Coverage openRecord={openRecord} />}
+        {section === 'health' && <Health car={car} records={all} open={open} odo={odo} openRecord={openRecord} />}
+        {section === 'recall' && <Coverage car={car} records={all} open={open} odo={odo} openRecord={openRecord} />}
       </main>
       {toast && (
         <div role="status" className="toast">
@@ -287,7 +300,14 @@ function App() {
       )}
       {modal && (
         <Modal key={modal} title={modalTitles[modal]} close={close}>
-          {modal === 'next' && <ServicePlan plan={plan} odo={odo} edit={edit} openRecord={openRecord} />}
+          {modal === 'next' && !plan && <>
+            <p>Log a maintenance visit with its mileage and enter a current odometer reading to start your Camry forecast.</p>
+            <div className="actions">
+              <button className="secondary" onClick={edit}>Update mileage</button>
+              <button className="primary" onClick={() => open('entry')}>Log service</button>
+            </div>
+          </>}
+          {modal === 'next' && plan && <ServicePlan plan={plan} odo={odo} edit={edit} openRecord={openRecord} />}
           {modal === 'visits' && (
             <>
               <Facts
@@ -315,23 +335,23 @@ function App() {
                   required
                   min="0"
                   max="9999999"
-                  defaultValue={odo.miles}
+                  defaultValue={odo.miles ?? ''}
                 />
               </label>
               <label>
                 Reading date
-                <input name="date" type="date" required defaultValue={odo.date} />
+                <input name="date" type="date" required defaultValue={odo.date || today()} />
               </label>
               <label>
                 Estimated miles per year
                 <input
                   name="annual"
-                  required
+                  required={!camry}
                   type="number"
                   inputMode="numeric"
                   min="1"
                   max="999999"
-                  defaultValue={odo.annual}
+                  defaultValue={odo.annual ?? ''}
                 />
               </label>
               <p className="muted">This reading updates the service forecast in this browser.</p>

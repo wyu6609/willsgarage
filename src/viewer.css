@@ -59,6 +59,11 @@
   height: 100%;
   object-fit: contain;
 }
+.showroom > .viewer-loading {
+  height: calc(var(--heading) + var(--stage) + var(--dock-height));
+  display: grid;
+  place-items: center;
+}
 .viewer-loading {
   min-height: var(--dock-height);
   font-size: 14px;

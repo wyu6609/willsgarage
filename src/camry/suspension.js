@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { halfTrackMm } from './wheels.js'
 
 // XV70 multi-link layout. Hardpoints are in millimeters in the Camry model.
 // Toyota 48770/48790 upper, 48730 spring arm, 48710 forward link and trailing arm.
@@ -8,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 const coating = 0x34363c, edge = 0x53565b, iron = 0x494a50, rubber = 0x16171a
 const steel = 0xa0a2a8, zinc = 0x938b73
 const axle = 1412.5
+const rearHub = halfTrackMm(false)
 
 // Each serviceable part retains one draw call, including nested sleeves and fasteners.
 function casting(parent, material, side, draw) {
@@ -102,15 +104,17 @@ export function addSuspension({ group }) {
     const side = s > 0 ? 'Left rear ' : 'Right rear '
     const part = (name, dx, dy, dz, draw, frame) =>
       make(s, side + name, [dx, dy, s * dz], draw, frame)
-    const upperIn = [1441, 382, 329], upperOut = [axle, 397, 693]
-    const lowerIn = [axle, 264, 326], lowerOut = [axle, 220, 692]
-    const toeIn = [1222, 302, 339], toeOut = [1351, 303, 689]
+    // Keep the inner bushings and spring seat fixed to the subframe. Reference
+    // the outer eyes, upright and their bolts to the hub on the rear axle.
+    const upperIn = [1441, 382, 329], upperOut = [axle, 397, rearHub - 114]
+    const lowerIn = [axle, 264, 326], lowerOut = [axle, 220, rearHub - 115]
+    const toeIn = [1222, 302, 339], toeOut = [1351, 303, rearHub - 118]
     const trailingIn = [995, 231, 678]
     part('upper control arm', -.057, .31, .54, ({ channel, eye, beam }) => {
       // Curve forward of the independent spring and shock.
       channel([[1441, 395, 329, 42, 30], [1377, 426, 387, 52, 36],
         [1328, 452, 446, 45, 35], [1314, 459, 510, 39, 32], [1318, 451, 573, 39, 32],
-        [1354, 432, 647, 43, 32], [axle, 414, 693, 47, 32]])
+        [1354, 432, 642, 43, 32], [axle, 414, upperOut[2], 47, 32]])
       eye(upperIn, 25)
       eye(upperOut, 22)
       beam(iron, upperIn, [1391, 404, 374], 13)
@@ -118,7 +122,7 @@ export function addSuspension({ group }) {
     part('spring control arm', .06, -.44, .62, ({ channel, eye, pin, beam }) => {
       channel([[axle, 279, 326, 43, 35], [axle, 257, 393, 71, 49],
         [axle, 244, 455, 144, 46], [axle, 244, 501, 163, 47],
-        [axle, 244, 552, 138, 46], [axle, 243, 601, 94, 43], [axle, 237, 692, 46, 34]])
+        [axle, 244, 552, 138, 46], [axle, 243, 601, 94, 43], [axle, 237, lowerOut[2], 46, 34]])
       pin(iron, [axle, 224, 500], 71, 35, 1, 22)
       pin(rubber, [axle, 246, 500], 65, 8, 1, 22)
       eye(lowerIn, 26)
@@ -127,22 +131,23 @@ export function addSuspension({ group }) {
     })
     part('toe link', -.34, -.18, .52, ({ eye, beam, pin }) => {
       beam(coating, toeIn, toeOut, 13)
-      beam(edge, [1266, 302, 458], [1302, 303, 556], 16, 6)
-      for (const [x, z] of [[1267, 459], [1301, 555]]) pin(zinc, [x, 303, z], 18, 12, 2, 6)
+      const adjuster = x => [x, 303, T.MathUtils.mapLinear(x, toeIn[0], toeOut[0], toeIn[2], toeOut[2])]
+      beam(edge, adjuster(1266), adjuster(1302), 16, 6)
+      for (const x of [1267, 1301]) pin(zinc, adjuster(x), 18, 12, 2, 6)
       eye(toeIn, 23)
       eye(toeOut, 19)
     })
     part('trailing arm', -.41, -.35, .87, ({ channel, eye, beam }) => {
       channel([[995, 249, 678, 53, 42], [1072, 251, 659, 57, 56],
         [1168, 258, 647, 53, 53], [1251, 255, 644, 43, 57],
-        [1335, 249, 659, 36, 52], [1392, 240, 685, 37, 43]], true)
+        [1335, 249, 655, 36, 52], [1392, 240, rearHub - 122, 37, 43]], true)
       eye(trailingIn, 34, 2)
-      beam(iron, [1371, 220, 677], lowerOut, 15)
+      beam(iron, [1371, 220, rearHub - 130], lowerOut, 15)
     })
     part('knuckle linkage', .25, .089, .558, ({ beam, eye }) => {
-      beam(iron, toeOut, [axle, 317, 711], 17)
-      beam(iron, upperOut, [axle, 382, 735], 19)
-      eye([axle, 382, 735], 20)
+      beam(iron, toeOut, [axle, 317, rearHub - 96], 17)
+      beam(iron, upperOut, [axle, 382, rearHub - 72], 19)
+      eye([axle, 382, rearHub - 72], 20)
     })
     part('stabilizer link', .437, .04, .61, ({ beam, pin }) => {
       beam(edge, [1480, 385, 609], [1480, 249, 609], 7)

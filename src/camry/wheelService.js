@@ -1,6 +1,6 @@
 import { Group, MathUtils } from 'three'
 import { makeImpactWrench } from '../model/workshopTools.js'
-import { makeServiceNut } from './wheels.js'
+import { halfTrackMm, makeServiceNut } from './wheels.js'
 
 // The compact socket tool handles removal and initial seating only. Final
 // torque checks are outside the simulation. Follow the five-lug diagram at
@@ -41,7 +41,7 @@ export function createWheelService() {
     })
     hub.add(driver)
     root.add(hub)
-    corners.push({ x, side, hub, driver, head, nuts })
+    corners.push({ x, z: side * halfTrackMm(x < 0) * .001, hub, driver, head, nuts })
   }
   root.visible = false
   function update(t, rise) {
@@ -55,8 +55,8 @@ export function createWheelService() {
     const extension = smooth(u, .46, .75)
     const twist = smooth(u, .18, .52)
     const distance = .066 + .013 * twist + .115 * (1 - smooth(u, 0, .18) + extension)
-    for (const { x, side, hub, driver, head, nuts } of corners) {
-      hub.position.set(x, .335 + rise, side * .807)
+    for (const { x, z, hub, driver, head, nuts } of corners) {
+      hub.position.set(x, .335 + rise, z)
       driver.position.set(lerp(a[0], b[0], slide), lerp(a[1], b[1], slide), distance +
         .23 * (1 - smooth(p, .075, .1) + smooth(p, .285, .3)))
       head.rotation.z = twist * Math.PI * 6

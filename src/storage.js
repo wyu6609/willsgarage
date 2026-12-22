@@ -1,6 +1,8 @@
 // Both GitHub Pages projects share one origin. Isolate every test build
 // from the original garage, including mileage, service log and plates.
 const keys = {
+  camryOdo: 'willsgarage-camry-odo-v1',
+  camryRecords: 'willsgarage-camry-records-v1',
   car: 'willsgarage-model-v1',
   camry: 'willsgarage-camry-v1',
   odo: 'willsgarage-pearl-odo-v1',

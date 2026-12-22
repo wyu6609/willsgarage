@@ -26,8 +26,12 @@ function face(z, h, d = 0) {
   const blend = clamp((h - 725) / 120, 0, 1)
   const width = edge * (w - 3 * (1 - f) * f)
   const crown = 30 * Math.min(1, width / 800) ** 2
-  const ridge = 4.5 * Math.exp(-(((width - 467) / 23) ** 2)) +
-    3 * Math.exp(-(((width - 671) / 16) ** 2))
+  // Hood spines run from the inner lamp corners to the matching creases
+  // on the main stamping. Ease out at both ends to preserve the shut lines.
+  const spine = width - (322 + 139 * blend)
+  const ridge = 11 * Math.exp(-((spine / (spine < 0 ? 68 : 29)) ** 2)) -
+    4 * Math.exp(-(((spine - 44) / 26) ** 2)) +
+    5 * Math.exp(-(((width - 526 - 128 * blend) / 25) ** 2))
   const y = h - blend * crown + ridge * Math.sin(Math.PI * blend)
   const low = Math.min(1, 0.87 * edge ** 3)
   return [
@@ -96,13 +100,13 @@ export function addHoodTip(bonnet, m) {
   }
 }
 
-const mouth = [[207, 702], [223, 692], [274, 628], [385, 494], [457, 405], [485, 371], [505, 351]]
+const mouth = [[207, 712], [223, 718], [274, 660], [385, 530], [457, 443], [485, 408], [505, 370]]
 
 // Y stations and left/right boundaries of the bumper insert pockets.
 // The shoulder and the inboard side share vertices where each opening ends.
-const curtainSlot = [[255, 712, 712], [262, 683, 745], [275, 666, 765],
-  [346, 582, 797], [419, 523, 811], [457, 500, 809], [481, 484, 796],
-  [487, 493, 763], [491, 567, 675], [494, 608, 608]]
+const curtainSlot = [[255, 742, 742], [262, 719, 754], [275, 705, 767],
+  [346, 626, 801], [419, 554, 829], [457, 518, 840], [481, 501, 825],
+  [487, 522, 780], [491, 609, 752], [494, 704, 704]]
 const lampSlot = [[607, 462, 462], [611, 414, 556], [615, 385, 602],
   [620, 353, 641], [628, 340, 695], [642, 345, 749], [655, 357, 792],
   [669, 370, 824], [680, 384, 836], [694, 457, 847], [702, 537, 853],
@@ -202,24 +206,24 @@ function grille({ group, m }) {
   // Alternating raked openings. Welded diagonal webs catch the light on
   // the upper return of every diamond. Batch the whole matrix in one mesh.
   const cells = [], web = [], junctions = new Map()
-  const pitch = 19.8
+  const pitch = 16.5
   function junction(row, z) {
     const key = row * 2048 + z
     if (junctions.has(key)) return junctions.get(key)
     const index = cells.length
     const y = 207 + pitch * row
     const at = (dy, d) => face(z, y + dy, grilleRelief(y) + d)
-    cells.push(at(-4.4, -5), at(-.6, 2), at(3, 2), at(5.4, -5))
+    cells.push(at(-3.4, -6), at(-.8, 2), at(2.7, 2), at(4.5, -6))
     junctions.set(key, index)
     return index
   }
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 18; i++) {
     const y = 207 + pitch * i
     const zMax = sample(mouth, y)
-    for (let j = -17; j < 18; j++) {
-      const z = (j + (i % 2) / 2) * 44
+    for (let j = -18; j < 19; j++) {
+      const z = (j + (i % 2) / 2) * 42
       for (const dir of [-1, 1]) {
-        const end = z + dir * 22
+        const end = z + dir * 21
         if (Math.abs(z) + 3 > zMax || Math.abs(end) > sample(mouth, y + pitch)) continue
         const from = junction(i, z), to = junction(i + 1, end)
         for (let k = 0; k < 3; k++) {
@@ -240,43 +244,55 @@ function grille({ group, m }) {
   }), g)
   for (const s of [-1, 1]) {
     // Gloss black diagonal cheek and its chamfered outside return.
-    const flank = [[185, 684, 758], [209, 668, 754], [233, 646, 720],
-      [285, 581, 647], [341, 516, 578], [389, 460, 523],
-      [433, 410, 467], [480, 357, 422], [503, 337, 398], [516, 327, 389],
-      [525, 319, 380], [532, 331, 368], [536, 342, 354]]
-    loft(grille, m.gloss, s, flank.map(([h,l,r]) => [l,h,18,r,h,30]), 6)
-    loft(grille, m.trim, s, flank.map(([h,l]) => [l-8,h,9,l+2,h,19]), 2)
-    loft(grille, m.gloss, s, flank.map(([h,,r]) => [r,h,30,r+11,h,3]), 2)
+    const flank = [[183, 664, 756], [201, 681, 765], [218, 695, 764], [235, 690, 752],
+      [274, 642, 699], [341, 561, 621], [385, 511, 563], [433, 452, 506],
+      [480, 396, 454], [497, 376, 431], [508, 354, 412], [517, 326, 392], [524, 338, 371]]
+    loft(grille, m.gloss, s, flank.map(([h, l, r]) => [l, h, 14, r, h, 32]), 5)
+    loft(grille, m.trim, s, flank.map(([h, l]) => [l - 9, h, 6, l + 2, h, 15]), 2)
+    loft(grille, m.gloss, s, flank.map(([h,, r]) => [r, h, 32, r + 8, h, 2]), 2)
+    // The painted diagonal shoulder tapers down to the splitter. Its
+    // outward-facing return catches a continuous highlight beside the mesh.
+    const cheek = [[238, 745, 749], [268, 711, 715], [341, 626, 630], [385, 572, 577],
+      [433, 514, 525], [480, 461, 480], [508, 418, 482], [534, 385, 479], [552, 365, 462]]
+    loft(grille, m.paint, s, cheek.map(([h, a, b]) => [a, h, 21, b, h, 2]), 5)
+    loft(grille, m.paint, s, cheek.map(([h, a]) => [a - 3, h, 5, a, h, 21]), 2)
   }
   loft(grille, m.gloss, 1, [
-    [-690, 185, 9, 690, 185, 9], [-691, 202, 19, 691, 202, 19], [-669, 211, 17, 669, 211, 17],
-    [-659, 217, 9, 659, 217, 9],
+    [-705, 178, 8, 705, 178, 8], [-712, 196, 17, 712, 196, 17],
+    [-705, 206, 23, 705, 206, 23], [-688, 215, 16, 688, 215, 16],
   ], 48)
-  loft(grille, m.gloss, 1, [[-356, 494, 12, 356, 494, 12], [-358, 503, 23, 358, 503, 23],
-    [-363, 512, 25, 363, 512, 25], [-373, 524, 6, 373, 524, 6]])
+  loft(grille, m.gloss, 1, [[-379, 494, 10, 379, 494, 10], [-385, 503, 24, 385, 503, 24],
+    [-393, 515, 26, 393, 515, 26], [-371, 524, 6, 371, 524, 6]])
   // Sculpt the descending black wings around the radar lens. The upper
   // brow sits well back from the rolled leading edge of the gloss-black V.
-  const blade = [[0, 524, 671, 22, 10], [60, 534, 673, 22, 10], [103, 544, 675, 27, 12],
-    [164, 559, 680, 30, 12], [233, 581, 687, 33, 12], [302, 605, 692, 35, 11],
-    [336, 620, 694, 32, 10], [380, 670, 695, 22, 9], [421, 691, 696, 16, 6]]
+  const blade = [[0, 531, 674, 22, 17], [49, 541, 671, 26, 19], [77, 558, 670, 29, 19],
+    [102, 574, 670, 31, 19], [164, 591, 673, 32, 15], [233, 607, 679, 33, 14],
+    [302, 625, 692, 34, 12], [337, 637, 696, 31, 11], [377, 673, 698, 22, 9],
+    [425, 694, 699, 14, 6]]
   for (const s of [-1, 1]) {
     ribbon(grille, m.gloss, s, blade)
     ribbon(grille, m.black, s, [[91, 578, 648, 25], [156, 597, 653, 28],
       [231, 620, 659, 31], [304, 643, 663, 30], [345, 661, 666, 26]])
+    for (const rise of [0, 12]) {
+      ribbon(grille, m.gloss, s, [[94, 619 + rise, 624 + rise, 29],
+        [153, 625 + rise, 630 + rise, 32], [219, 640 + rise, 644 + rise, 34],
+        [284, 653 + rise, 655 + rise, 30]])
+    }
     // Metallic insert sweeps up from the radar surround towards each
     // headlamp. A separate lower bevel catches a line of reflected light.
-    ribbon(grille, m.metal, s, [[88, 582, 599, 31], [156, 603, 619, 33],
+    ribbon(grille, m.metal, s, [[83, 579, 596, 31], [156, 603, 619, 33],
       [231, 627, 642, 34], [304, 650, 661, 33], [346, 664, 670, 29], [374, 677, 678, 24]])
-    ribbon(grille, m.chrome, s, [[88, 582, 586, 32], [156, 603, 607, 34],
+    ribbon(grille, m.chrome, s, [[83, 579, 583, 32], [156, 603, 607, 34],
       [231, 627, 631, 35], [304, 650, 653, 34], [348, 664, 666, 30]])
     ribbon(grille, m.gloss, s, blade.map(([z, y,, d]) => [z, y - 5, y + 10, d - 12, d + 2]))
     line(grille, m.gloss, blade.map(([z, y,, d]) => face(z * s, y + 7, d + 2)), 3.5)
     // Painted spear between the dark upper grille and the trapezoidal
     // inlet. Pull its shoulder forward and turn it back into the V.
-    const wedge = [[42, 522, 525, 19, 9], [105, 523, 539, 25, 13],
-      [167, 525, 554, 27, 14], [235, 530, 574, 30, 13], [291, 534, 594, 29, 11],
-      [325, 538, 606, 28, 10], [355, 546, 606, 27, 8], [379, 559, 603, 22, 5],
-      [407, 575, 600, 15, 2], [455, 592, 597, 3, 1]]
+    const wedge = [[0, 520, 529, 23, 10], [51, 521, 537, 25, 14], [79, 521, 553, 26, 14],
+      [104, 522, 570, 28, 17], [164, 522, 587, 30, 19], [233, 523, 603, 31, 20],
+      [302, 524, 620, 30, 20], [338, 527, 627, 29, 15], [370, 534, 610, 28, 11],
+      [414, 550, 603, 22, 8], [470, 569, 598, 10, 3], [513, 577, 592, 4, 1],
+      [558, 585, 586, 0, 0]]
     ribbon(grille, m.paint, s, wedge)
     ribbon(grille, m.paint, s, wedge.map(([z, y,, d]) => [z, y - 8, y + 1, 5, d]))
   }
@@ -284,43 +300,50 @@ function grille({ group, m }) {
 
 function badge({ group, m }) {
   const mark = group('Blackout radar emblem', 'body', [-0.99, 0.17, 0])
-  const center = [-2.439, 0.619, 0]
-  const disc = mesh(mark, m.black, new T.SphereGeometry(1, 24, 10))
-  disc.scale.set(0.022, 0.074, 0.105)
-  disc.position.set(...center)
-  const ellipse = (mat, w, h, y, d, r) => {
-    const ring = steps(26, u => {
-      const a = Math.PI * 2 * u
-      return [center[0] - d / 1000, center[1] + (y + h * Math.sin(a)) / 1000, w * Math.cos(a) / 1000]
-    })
-    line(mark, mat, ring, r, 6)
+  const center = [-2.442, .612, 0]
+  const backing = mesh(mark, m.gloss, new T.SphereGeometry(1, 32, 12))
+  backing.scale.set(.015, .067, .096)
+  backing.position.set(...center)
+  // The Toyota ovals aren't lengths of round wire. Form a tapered relief
+  // between inner and outer ellipses over the same shallow convex dome.
+  const dome = (z, y) => 16 - 6 * ((z / 96) ** 2 + (y / 67) ** 2)
+  function band(mat, outer, inner, lift = 0) {
+    function section(t, bevel) {
+      const [w, h, dy] = outer.map((x, i) => T.MathUtils.lerp(x, inner[i], t))
+      return steps(36, u => {
+        const a = Math.PI * 2 * u
+        const z = w * Math.cos(a), y = h * Math.sin(a) + dy
+        return [center[0] - (dome(z, y) + lift + bevel) / 1000,
+          center[1] + y / 1000, z / 1000]
+      })
+    }
+    surface(mark, mat, [section(0, 0), section(.18, 2), section(.68, 2.4), section(1, .2)])
   }
-  ellipse(m.gloss, 104, 73, 0, 1, 4)
-  ellipse(m.trim, 97, 69, 0, 9, 2)
-  ellipse(m.metal, 83, 54, 0, 19, 4.2)
-  ellipse(m.metal, 22, 51, 0, 23, 4.8)
-  ellipse(m.metal, 64, 18, 25, 22, 4.4)
+  band(m.trim, [96, 67, 0], [92, 63, 0])
+  band(m.chrome, [85, 56.5, 0], [78, 50.5, .7])
+  band(m.chrome, [61, 24.5, 28], [51.5, 17.2, 31], .7)
+  band(m.chrome, [22.5, 51.5, 0], [12.3, 42.4, -2], 1.4)
 }
 
 function outlets({ group, m }, s, side) {
   const vent = group(side + ' bumper air curtain', 'body', [-0.74, 0, 0.19 * s])
   // Deep outboard scoops taper back above the side of the lip.
-  const opening = [[243, 686, 738], [255, 670, 753], [273, 645, 772], [346, 566, 802],
-    [419, 505, 816], [457, 484, 817], [481, 470, 803], [491, 471, 788],
-    [494, 489, 721], [498, 585, 614]]
-  const inset = opening.map(([h, l, r]) => [l, h, 5, r, h, 5])
-  loft(vent, m.black, s, inset, 24)
-  loft(vent, m.gloss, s, opening.map(([h,l]) => [l-8,h,7,l+16,h,16]), 4)
-  loft(vent, m.trim, s, opening.map(([h,l]) => [l+14,h,15,l+24,h,5]), 4)
-  loft(vent, m.gloss, s, opening.map(([h,,r]) => [r-35,h,12,r+4,h,21]), 5)
-  loft(vent, m.trim, s, opening.map(([h,,r]) => [r+4,h,21,r+12,h,1]), 2)
-  // Tapered fins descend towards the points of the outer apertures.
-  // Each has a leading bevel and a dark underside with a deeper outer end.
-  for (const [a, b, y] of [[625, 754, 304], [581, 771, 350], [541, 779, 398], [498, 785, 451]]) {
-    loft(vent, m.gloss, s, [[a, y - 4, 7, b, y - 36, 8], [a - 3, y + 1, 14, b, y - 20, 19],
-      [a - 8, y + 8, 18, b, y - 11, 20], [a - 11, y + 14, 5, b, y + 3, 6]], 12)
-    loft(vent, m.trim, s, [[a + 8, y + 4, 18, b - 7, y - 17, 21],
-      [a + 4, y + 8, 18, b - 7, y - 10, 21]], 12)
+  const opening = [[240, 733, 746], [256, 712, 759], [279, 685, 782], [342, 615, 812],
+    [410, 549, 839], [453, 509, 855], [483, 480, 860], [500, 470, 847],
+    [511, 557, 830], [519, 716, 807], [524, 769, 781]]
+  // Sculpt a real recessed cavity: its outer return wraps aft towards the
+  // wheel. The perimeter and vanes meet on a common curved section.
+  loft(vent, m.black, s, opening.map(([h, l, r]) => [l, h, 2, r, h, 2]), 20)
+  loft(vent, m.gloss, s, opening.map(([h, l]) => [l - 6, h, 4, l + 12, h, 21]), 3)
+  loft(vent, m.trim, s, opening.map(([h, l]) => [l + 12, h, 21, l + 20, h, 3]), 2)
+  loft(vent, m.gloss, s, opening.map(([h,, r]) => [r - 18, h, 5, r + 1, h, 19]), 3)
+  loft(vent, m.gloss, s, opening.map(([h,, r]) => [r + 1, h, 19, r + 11, h, 1]), 2)
+  for (const [a, b, y] of [[676, 764, 303], [635, 786, 345], [594, 802, 388],
+    [551, 820, 432], [504, 837, 475]]) {
+    loft(vent, m.gloss, s, [[a, y - 3, 4, b, y - 30, 4], [a - 4, y + 1, 14, b, y - 15, 16],
+      [a - 8, y + 7, 18, b, y - 8, 18], [a - 12, y + 12, 4, b, y + 1, 4]], 10)
+    loft(vent, m.trim, s, [[a, y + 4, 18, b - 3, y - 11, 19],
+      [a - 6, y + 7, 18, b - 3, y - 8, 19]], 10)
   }
   // The surrounding character line runs to the wheel arch.
   ribbon(vent, m.gloss, s, [[470,480,506,23], [507,492,507,22],
@@ -333,9 +356,10 @@ function outlets({ group, m }, s, side) {
 
 function housing(lamp, m, s) {
   // Span, lower edge, brow. The upper tip sweeps onto the fender.
-  const wing = [[325,624,630],[346,615,655],[380,609,683],[441,605,696],
-    [520,606,704],[597,611,711],[681,621,723],[748,634,734],
-    [803,652,746],[842,675,761],[871,706,771],[890,735,775],[902,766,776],[906,778,779]]
+  const wing = [[324, 621, 628], [344, 610, 655], [380, 602, 687], [441, 599, 700],
+    [520, 598, 712], [597, 602, 722], [681, 611, 735], [748, 624, 747],
+    [803, 643, 759], [842, 667, 770], [871, 700, 777], [890, 730, 781],
+    [902, 760, 782], [906, 778, 783]]
   const shape = (dz, lower, upper, depth) => wing.map(([z, y, h]) => {
     const trim = Math.min((h - y) * 0.4, lower)
     return [z + dz, y + trim, h - Math.min(upper, trim), depth]
@@ -344,7 +368,7 @@ function housing(lamp, m, s) {
   // tip so the complete lamp lifts out of its pocket during a swap.
   const edge = (z, h, t) => {
     const [x, y, w] = face(s * z, h, 9)
-    const depth = Math.min(-1.96 - x, .14) * t
+    const depth = Math.min(-1.96 - x, .1346) * t
     return [x + depth, y + (.66 - y) * .1 * t, w * (1 - .05 * t)]
   }
   for (const i of [1, 2]) {
@@ -363,43 +387,70 @@ function housing(lamp, m, s) {
   return wing
 }
 
-function headlamp({ group, m }, s, side) {
+// Wrap a clear outer polycarbonate cover over the projector and reflectors.
+// The center bows out from the black gasket, with a narrow rolled perimeter.
+function clearLens(lamp, lens, s, wing) {
+  const row = v => wing.map(([z, bottom, top]) => {
+    const bow = Math.sin(Math.PI * v) ** .72
+    const depth = sample([[324, 2], [380, 20], [481, 29], [596, 53],
+      [672, 40], [766, 24], [853, 19], [906, 3]], z)
+    return face(s * z, T.MathUtils.lerp(bottom, top, v), 11 + depth * bow)
+  })
+  surface(lamp, lens, [0, .045, .15, .32, .50, .68, .85, .955, 1].map(row), s < 0)
+}
+
+function headlamp({ group, m }, s, side, lens) {
   const lamp = group(side + ' swept headlight', 'frontLamps', [-0.51, 0.19, 0.37 * s])
   const wing = housing(lamp, m, s)
+  clearLens(lamp, lens, s, wing)
   // Continuous polished return below the light and the upper DRL brow.
   const lower = wing.slice(0,-3).map(([z,y]) => face(s*z,y+7,15))
   line(lamp, m.chrome, lower, 2)
-  const brow = [[343,632,638,22],[366,655,664,23],[389,665,679,23],[447,678,690,24],
-    [514,686,696,25],[607,695,704,24],[699,709,717,23],
-    [761,721,728,20],[800,733,739,17],[831,746,748,14]]
+  const brow = [[343, 633, 638, 22], [366, 655, 665, 23], [389, 665, 679, 23],
+    [447, 677, 690, 24], [514, 685, 698, 25], [607, 696, 707, 24], [699, 710, 720, 23],
+    [761, 723, 731, 20], [800, 734, 740, 17], [831, 746, 748, 14]]
+  ribbon(lamp, m.chrome, s, brow.map(([z, y, h, d]) => [z, y - 4, h + 5, d - 3]))
   ribbon(lamp, m.led, s, brow)
-  ribbon(lamp, m.metal, s, [[340,625,634,22],[372,626,656,23],[399,627,663,25],
-    [433,638,672,26],[469,649,675,27],[501,661,676,25],[524,672,679,24]])
-  // Ridged high beam reflector, including the dark baffles separating
-  // each polished facet.
-  for (let i = 0; i < 7; i++) {
-    const z = 383 + 15 * i
-    ribbon(lamp, m.trim, s, [[z,630+(i*3),656+i*2,29], [z+11,632+i*3,658+i*2,27]])
+  // An asymmetric stepped high-beam reflector beside the main barrel.
+  // Adjacent flutes share their edges but have different facet normals.
+  const flutes = [[350, 621, 635], [365, 619, 646], [386, 617, 657], [411, 615, 665],
+    [435, 614, 667], [461, 614, 670], [484, 615, 673], [505, 615, 676], [526, 617, 676]]
+  ribbon(lamp, m.trim, s, flutes.map(([z, y, h]) => [z, y, h, 22]))
+  for (let i = 1; i < flutes.length; i++) {
+    const [a, b, c] = flutes[i - 1], [z, y, h] = flutes[i]
+    const cut = y + (h - y) * (.5 + .11 * Math.sin(i * .8))
+    ribbon(lamp, m.metal, s, [[a + 1, b + 5, c - 5, 24, 29],
+      [z - 8, y + 5, h - 5, 26, 30], [z - 5, y + 5, h - 5, 29, 25]])
+    ribbon(lamp, m.gloss, s, [[z - 5, y + 3, h - 3, 30], [z, y + 5, h - 5, 25]])
+    ribbon(lamp, m.chrome, s, [[a, b + 7, cut + 3, 26, 28],
+      [z - 10, y + 8, cut, 30, 31], [z - 5, y + 8, cut - 5, 31, 30]])
   }
-  line(lamp, m.led, [[355,624],[398,620],[460,620],[520,623],[606,626],
-    [667,635],[718,649],[756,681]].map(([z,y]) => face(s*z,y,23)), 3.4)
+  const returnLine = [[355, 619], [398, 610], [460, 609], [520, 610], [606, 616],
+    [667, 625], [718, 641], [756, 671]]
+  ribbon(lamp, m.chrome, s, returnLine.map(([z, y]) => [z, y - 2, y + 8, 24, 28]))
+  line(lamp, m.led, returnLine.map(([z, y]) => face(s * z, y + 3, 29)), 2.8)
+  // The cast projector bezel extends down into the polished lower sweep.
+  ribbon(lamp, m.trim, s, [[501, 619, 624, 28], [526, 620, 650, 29],
+    [543, 621, 671, 30], [564, 623, 686, 27], [601, 625, 691, 22], [655, 635, 680, 23],
+    [691, 646, 654, 26]])
   // Circular lens, barrel, adjustment rings and glass highlights.
   const pupil = group(side + ' bi-LED projector', 'frontLamps', [-0.73, 0.24, 0.39 * s])
-  const pos = new T.Vector3(...face(s*604,662,18))
-  const direction = new T.Vector3(-1, 0.09, 0.15*s).normalize()
+  const pos = new T.Vector3(...face(s * 597, 663, 14))
+  const direction = new T.Vector3(-1, .085, .30 * s).normalize()
   function eye(mat, g, d) {
     const lens = mesh(pupil, mat, g)
     lens.position.copy(pos).addScaledVector(direction, d/1000)
     lens.quaternion.setFromUnitVectors(new T.Vector3(0,0,1), direction)
     return lens
   }
-  eye(m.black, new T.CylinderGeometry(0.043,0.043,0.036,24).rotateX(Math.PI/2), 4)
-  for (const [material, r, d, t] of [[m.metal,42,23,3], [m.chrome,36,25,2],
-    [m.gloss,32,25,3], [m.trim,27,27,3], [m.led,21,28,2]]) {
-    eye(material, new T.TorusGeometry(r/1000,t/1000,5,24), d)
+  eye(m.gloss, new T.CylinderGeometry(.041, .047, .033, 28).rotateX(Math.PI / 2), 1)
+  const rings = [[m.metal, 41, 17, 2.2], [m.gloss, 36, 21, 3.7],
+    [m.chrome, 30, 22, 1.6], [m.trim, 26, 23, 2.4]]
+  for (const [material, radius, depth, wall] of rings) {
+    eye(material, new T.TorusGeometry(radius / 1000, wall / 1000, 5, 28), depth)
   }
-  eye(m.mirror, new T.SphereGeometry(0.024,16,8), 20).scale.z = 0.55
-  eye(m.led, new T.SphereGeometry(0.013,14,8), 29).scale.z = 0.45
+  eye(m.mirror, new T.SphereGeometry(.024, 20, 10), 20).scale.z = .54
+  eye(m.led, new T.SphereGeometry(.016, 18, 8), 29).scale.z = .38
   ribbon(lamp, m.chrome, s, [[666,646,686,21],[699,651,689,23],[733,665,697,24],
     [765,683,706,23],[797,701,714,24],[817,716,719,19]])
   ribbon(lamp, m.black, s, [[676,650,683,24],[700,658,687,26],[734,671,694,27],[769,696,703,26]])
@@ -487,7 +538,7 @@ function spoiler({ group, m }) {
   // Camry TRD stepped black split lip. The inboard bridge sits higher
   // than the two end pads. A thin red bead runs around each return.
   for (const s of [-1, 1]) {
-    const path = [[0,163,48], [205,163,48],[277,163,48],[349,158,47],[415,148,47],
+    const path = [[0,163,47.07], [205,163,47],[277,163,47],[349,158,46],[415,148,47],
       [506,140,48],[603,138,55],[694,138,63],[738,139,66],
       [792,143,65],[834,149,63],[862,156,47],[880,163,37],
       [897,169,28],[909,171,16],[916,170,10],[920,165,5]]
@@ -496,15 +547,15 @@ function spoiler({ group, m }) {
       const a = z / 920
       return [x-d/1000 * Math.sqrt(Math.max(0, 1 - a ** 5)), h/1000, w+s*d/1000 * a ** 2]
     }
-    const loop = [[-36,0],[-14,-4],[-4,-2],[0,0],[0,9],[-3,14],[-27,29],[-56,34],[-75,33]]
+    const loop = [[-36,0],[-14,-4],[-4,-2],[0,0],[0,9],[-3,19],[-25,35],[-56,40],[-75,36]]
     surface(lip, m.gloss, loop.map(([d,y]) => path.map(([z,h,u]) =>
       edge(z,h+y,u+d))), s<0)
     surface(lip, m.trim, [path.map(([z,h,u]) => edge(z,h,u-36)),
-      path.map(([z,h,u]) => edge(z,h+33,u-75))], s>0)
+      path.map(([z,h,u]) => edge(z,h+36,u-75))], s>0)
     ribbon(lip, m.gloss, s, [[325,173,184,24],[493,157,191,26],
-      [644,155,195,24],[720,155,245,23],[778,160,264,28],[835,169,310,30],
-      [865,177,304,18],[877,186,265,14],[897,186,216,10],[915,175,179,3]])
-    line(stripe, m.red, path.map(([z,h,u]) => edge(z,h+8,u+0.5)), 3.3, 8)
+      [644,150,198,24],[720,151,242,23],[778,155,254,28],[835,164,268,30],
+      [865,168,275,18],[877,173,256,14],[897,176,209,10],[915,171,180,3]])
+    line(stripe, m.red, path.map(([z,h,u]) => edge(z,h+10,u+0.5)), 4.1, 8)
   }
 }
 
@@ -545,10 +596,14 @@ export function addNose(k) {
   badge(nose)
   spoiler(nose)
   const light = showFinishes()
+  const lens = new T.MeshStandardMaterial({
+    color: 0x334551, metalness: .22, roughness: .08, side: T.DoubleSide,
+    transparent: true, opacity: .145, depthWrite: false, envMapIntensity: 1.65,
+  })
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'Right' : 'Left'
     outlets(nose, s, side)
-    headlamp(k, s, side)
+    headlamp(k, s, side, lens)
     showHeadlamp(k, s, side, light)
     canards(nose, s, side)
   }

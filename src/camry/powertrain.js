@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { addChassis } from './chassis.js'
 
 // Nominal millimetres for the transverse 2GR-FKS. The radiator faces -X,
 // the transaxle and the air cleaner sit together on the driver's side.
@@ -292,11 +293,11 @@ function engine(kit) {
     bar(m.cast, [-1468, 415, z], [-1468, 415, z + 7], 156 - (z - 44) * 0.16, 16)
   }
   for (const s of sides) {
-    const z = s * 594
+    const z = s * 582
     part((s > 0 ? 'Left' : 'Right') + ' CV half-shaft', 'chassis', [-0.164, -0.46, s * 0.521])
     const start = s > 0 ? 339 : -82
     bar(m.cast, [-1326, 357, start], [-1412.5, 335, z], 16)
-    bar(m.steel, [-1412.5, 335, z], [-1412.5, 335, s * 706], 24)
+    bar(m.steel, [-1412.5, 335, z], [-1412.5, 335, s * 694], 24)
     for (let i = 0; i < 7; i++) bar(m.rubber,
       [-1412.5, 335, z + s * 11 * i], [-1412.5, 335, z + s * (11 * i + 12)], 27 + i * 4, 12, 20 + i * 4)
   }
@@ -636,63 +637,6 @@ function liners({ part, m, add, box, vertical }) {
   }
 }
 
-// Toyota's TRD grade has heavier underbody bracing, a fixed rear seat
-// with a V-brace, front struts and a multi-link rear suspension.
-// https://www.toyota.com/content/dam/toyota/brochures/pdf/2022/camry_ebrochure.pdf
-function chassis({ part, box, bar, pipe, vertical, m }) {
-  part('Underfloor shields and sill rails', 'chassis', [0, -0.312, 0])
-  for (const s of sides) {
-    box(m.black, 11, 207, 419 * s, 2038, 27, 649, 7)
-    box(m.trim, 0, 199, 793 * s, 2025, 47, 153, 9)
-    box(m.black, 0, 176, 758 * s, 1956, 14, 8)
-    for (let z = 184; z < 740; z += 97) box(m.black, 12, 193, s * z, 1834, 13, 19)
-    for (const ax of [-782, 0, 782]) vertical(m.metal, ax, 188, 679 * s, 10, 13, 6)
-  }
-  box(m.trim, -1539, 149, 0, 875, 10, 1098, 4)
-  for (const s of sides) {
-    box(m.trim, -1496, 183, 576 * s, 965, 79, 68, 14)
-    box(m.trim, 900, 212, s * 474, 256, 57, 282, 6)
-  }
-
-  part('TRD lower reinforcement braces', 'chassis', [0, -0.72, 0])
-  for (const x of [-787, 156, 785]) {
-    box(m.coating, x, 145, 0, 67, 14, 1170, 6)
-    for (const s of sides) {
-      box(m.coating, x, 166, s * 534, 93, 44, 98, 10)
-      for (const z of [504, 554]) vertical(m.steel, x, 139, s * z, 10, 10, 6)
-    }
-  }
-  part('Fixed rear seat V-brace', 'chassis', [0.5, 0.391, 0])
-  for (const s of sides) {
-    bar(m.coating, [1330, 409, 20 * s], [1542, 879, 539 * s], 23, 8)
-    box(m.coating, 1542, 879, 539 * s, 45, 48, 119, 5)
-  }
-  box(m.coating, 1330, 403, 0, 75, 51, 149, 7)
-
-  part('Front subframe and stabilizer', 'chassis', [-0.283, -0.54, 0])
-  for (const x of [-1138, -1695]) box(m.black, x, 269, 0, 64, 57, 855, 14)
-  for (const s of sides) box(m.black, -1408, 269, 397 * s, 648, 72, 77, 18)
-  pipe(m.trim, [[-1404, 284, -618], [-1183, 300, -490], [-1174, 309, 0],
-    [-1183, 300, 490], [-1404, 284, 618]], 13)
-  part('Rear subframe', 'chassis', [0.39, -0.506, 0])
-  for (const x of [1214, 1594]) box(m.black, x, 340, 0, 58, 84, 695, 16)
-  for (const s of sides) box(m.black, 1406, 335, 324 * s, 456, 100, 83, 19)
-  for (const s of sides) {
-    const side = s > 0 ? 'Left' : 'Right'
-    part(side + ' front control arm', 'chassis', [-0.14, -0.541, s * 0.804])
-    partArm(-1412.5, s, -1510, -1180, 408)
-  }
-  function partArm(ax, s, front, back, z) {
-    for (const x of [front, back]) {
-      bar(m.coating, [x, 262, s * z], [ax, 220, s * 692], 31, 10, 20)
-      vertical(m.rubber, x, 262, s * z, 41, 64)
-      vertical(m.steel, x, 226, s * z, 15, 11, 6)
-    }
-    vertical(m.coating, ax, 226, s * 692, 28, 55)
-    vertical(m.steel, ax, 192, s * 692, 12, 15, 6)
-  }
-}
-
 // Rear.js owns the matching 12 mm flange at X=1653, both sets of
 // axle-back silencers and their rubber mounts. These pipes stay on the car.
 function exhaust({ part, bar, pipe, m }) {
@@ -720,7 +664,7 @@ export function addPowertrain(k) {
   induction(core)
   bay(kit)
   liners(kit)
-  chassis(kit)
+  addChassis(k)
   exhaust(kit)
   cooling(kit)
 }

@@ -6,14 +6,14 @@ A two-car workshop built with React, Three.js and Vite. The 2022 Toyota Camry TR
 
 ## Try the Camry
 
-1. Start with **Show** on a fresh browser. Choose **Rear** for the smoked three-bar taillights, two low spoilers and quad tips. Choose **Builds** then **Blackout** for the dark paint, triple projectors and factory wing.
-2. Under **Accessories**, tap **Bronze wheels** or **Coilovers**. Watch the car rise and the socket follow each wheel's five studs. Drag to take control of the camera. **Skip** completes this selection. **Instant installs** also skips future animations. The browser's reduced-motion setting takes priority.
-3. Select **Rev** to preview the V6 and hear the difference between the factory exhaust, quad system and optional overrun burbles. Switch to **Cabin** to watch the tachometer.
-4. Open **Exploded view**. Scroll the section row to **V6**, **Suspension**, **Wiring** or **Exhaust**. Tap an assembly or pick one from the list. Drag the separation slider and follow the red dashed line to its installed location. Choose **Isolate** to inspect it alone, **Show all** to restore that section and **Garage** to return to the build.
+1. Use the header switch to swap cars in place. The garage, camera tools, Accessories drawer and maintenance tabs stay in the same places. Mileage, service records and builds are separate for each vehicle.
+2. Choose **Accessories > Presets > Factory** to see the stock TRD with its pedestal wing and dual exhaust. **Show** opens on first visit with the supplied lighting and rear modifications. **Silver** pairs stock hardware with a custom Titanium finish. **My builds** saves named configurations in this browser.
+3. Open the **Exterior** camera menu for Front, Side, Rear, Rear ¾, Overhead or Cabin. Drag to orbit, pinch or scroll to zoom, or use the arrow and plus/minus keys with the canvas focused. Tap the hood, trunk or doors to open them.
+4. Select **Bronze wheels** or **Coilovers** under **Parts**. Watch the car rise and the socket follow each wheel's five studs. **Skip** finishes the current selection. **Instant installs** skips future animations. Reduced motion takes priority. On a phone, swipe down on the drawer handle to close it.
+5. Use **Rev V6** to preview the engine sound. Compare stock and quad exhaust or enable overrun burbles. The RAV4 retains Drive and Crash Lab.
+6. Open **Exploded view > Chassis** to see the underside, subframes and bracing. Swipe the system row for more views. Pick an assembly, adjust separation, then choose **Isolate**. **Show all** restores the section and **Done** returns to the garage.
 
-Drag to orbit and pinch or scroll to zoom. With the canvas focused, use arrow keys and plus or minus. Tap the hood, trunk or doors to open them. On a phone, swipe down on the Accessories handle to close the tray. Choose **Paint** for gloss swatches and custom RGB values. **Builds** saves named copies locally. Stock trim is available under **Factory**. **Silver** shows stock hardware in a custom Titanium finish. **Street** and **Track** demonstrate other combinations.
-
-The Camry currently supports the showroom and Exploded View. Pearl retains its driving modes, Crash Lab and [service log](https://wyu6609.github.io/willsgarage/service-log/). Both are visual simulations. Dimensions and service paths are approximate.
+The [engineering report](ENGINEERING.md) documents the dimensions, data sources, test results and limits of the visual simulation.
 
 ## Development and publication
 

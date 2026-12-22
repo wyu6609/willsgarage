@@ -15,6 +15,32 @@ const shape = () => model.parts.filter(p => p.visible).map(p => {
 })
 test.after(() => model.dispose())
 
+test('factory mesh matches the 2022 TRD envelope and axles in millimetres', () => {
+  // Owner's Manual p. 574, FWD notes 5 and 7. Measure the assembled geometry,
+  // including the splitter and skirts, without the mirrors on the front doors.
+  poseCamry(model, stock)
+  model.root.updateMatrixWorld(true)
+  const bounds = new T.Box3()
+  const centers = new Map()
+  for (const p of model.parts) {
+    if (!p.visible || p.name.endsWith(' front door')) continue
+    const box = new T.Box3().setFromObject(p, true)
+    bounds.union(box)
+    if (p.name.endsWith(' TRD alloy and tire')) {
+      centers.set(p.name.split(' TRD')[0], box.getCenter(new T.Vector3()))
+    }
+  }
+  const mm = m => Math.round(m * 1000)
+  const size = bounds.getSize(new T.Vector3())
+  assert.deepEqual([size.x, size.z, size.y].map(mm), [4944, 1856, 1430])
+  for (const side of ['left', 'right']) {
+    assert.equal(mm(centers.get('Rear ' + side).x - centers.get('Front ' + side).x), 2825)
+  }
+  for (const [axle, track] of [['Front', 1590], ['Rear', 1595]]) {
+    assert.equal(mm(centers.get(axle + ' left').z - centers.get(axle + ' right').z), track)
+  }
+})
+
 test('Camry assemblies are independently selectable, finite and correctly categorized', () => {
   assert.ok(model.parts.length >= 125)
   assert.equal(new Set(model.parts.map(p => p.name)).size, model.parts.length)

@@ -16,6 +16,7 @@ test('all four sockets follow the stud circle in a five-point star, with the whe
       poseCamry(car, stock, { install: { key, t: reverse ? 1 - u : u } })
       assert.ok(tool.root.visible && lugs.every(g => !g.visible))
       for (const hub of tool.root.children) {
+        close(Math.abs(hub.position.z), hub.position.x < 0 ? .795 : .7975)
         const driver = hub.getObjectByName('Cordless impact wrench').parent
         const angle = Math.PI / 2 + j * Math.PI * 2 / 5
         close(driver.position.x, .05715 * Math.cos(angle))

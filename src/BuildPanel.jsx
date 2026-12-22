@@ -1,15 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
-  Bike, BookmarkPlus, Check, ChevronRight, CookingPot, Disc3, DoorOpen, Ellipsis, Gauge, Grid3X3, Lightbulb,
-  MountainSnow, Pause, RotateCw, SkipForward, SunMedium, Tent, Wind, X, Warehouse,
+  Bike, Check, ChevronRight, CookingPot, Disc3, DoorOpen, Ellipsis, Gauge, Grid3X3, Lightbulb,
+  MountainSnow, SunMedium, Tent, Wind, X, Warehouse,
 } from 'lucide-react'
 import { buildName, buildPresets, sameBuild, towable } from './builds.js'
 import { BuildProfile, CamperIcon } from './BuildProfile.jsx'
-import { attachTraySwipe } from './buildTray.js'
+import { WorkshopPanel as SharedWorkshop, WorkshopTabs, buildActions } from './WorkshopPanel.jsx'
 import { PaintPanel } from './PaintPanel.jsx'
 import { ORIGINAL_PAINT, paintName } from './paint.js'
 import { RoofBoxButton } from './RoofBoxButton.jsx'
-import './buildPanel.css'
 import './paintPanel.css'
 
 function GrilleIcon({ size, ...props }) {
@@ -162,8 +161,6 @@ const descriptions = {
   'Weekend Explorer': 'Tent on a Prinsu rack and two Trek bikes',
 }
 
-const actions = { rename: 'Rename', duplicate: 'Duplicate', replace: 'Replace', delete: 'Delete' }
-
 function BuildList({ items, current, load, edit }) {
   const [menu, setMenu] = useState(null)
   if (!items.length) return (
@@ -194,7 +191,7 @@ function BuildList({ items, current, load, edit }) {
         )}
         {edit && menu === name && (
           <div className="build-menu">
-            {Object.entries(actions).map(([action, label]) => (
+            {Object.entries(buildActions).map(([action, label]) => (
               <button key={action} className={action === 'delete' ? 'danger' : ''}
                 type="button" onClick={() => edit({ action, target: name })}>{label}</button>
             ))}
@@ -224,134 +221,29 @@ function describeBuild(build) {
   ].filter(Boolean).join(' · ')
 }
 
-function BuildForm({ change, manage, done, cancel }) {
-  const { action, target } = change
-  const [error, setError] = useState('')
-  const label = actions[action] ?? 'Save'
-  const confirm = action === 'delete' || action === 'replace'
-  function submit(event) {
-    event.preventDefault()
-    const error = manage({ ...change, name: new FormData(event.currentTarget).get('name') })
-    if (error) setError(error)
-    else done()
-  }
-  return (
-    <form className="build-form" onSubmit={submit} onKeyDown={(e) => {
-      if (e.key === 'Escape') { e.stopPropagation(); cancel() }
-    }}>
-      <strong>{label} {action === 'save' ? 'current build' : '“' + target + '”'}</strong>
-      {confirm ? (
-        <p>{action === 'delete'
-          ? 'Remove this saved copy? Your current setup will stay on the car.'
-          : 'Overwrite this saved copy with the current paint and equipment?'}</p>
-      ) : (
-        <input name="name" type="text" required autoFocus autoComplete="off" maxLength={32}
-          defaultValue={action === 'rename' ? target : action === 'duplicate' ? target.slice(0, 27) + ' copy' : ''}
-          placeholder="Build name" aria-label="Build name" onChange={() => setError('')} />
-      )}
-      {error && <p className="danger" role="alert">{error}</p>}
-      <div>
-        <button type="button" className="secondary" autoFocus={confirm} onClick={cancel}>Cancel</button>
-        <button type="submit" className={action === 'delete' ? 'primary remove' : 'primary'}>{label}</button>
-      </div>
-    </form>
-  )
-}
-
-export function WorkshopPanel({ library, details, spinning, close, controls, children, installing, caption }) {
-  const tray = useRef(null)
-  useEffect(() => attachTraySwipe(tray.current, close), [close])
-  const label = details ? 'Vehicle details' : 'Accessories'
-  return (
-    <>
-      <div className="build-heading">
-        <div aria-live="polite">
-          <strong>{details ? 'Pearl' : buildName(library)}</strong>
-          <small>{details ? '2022 Toyota RAV4 Hybrid SE AWD'
-            : library.temporary ? 'Session only · Storage unavailable' : 'Autosave on this device'}</small>
-        </div>
-        <span className="orbit-keyboard" id="workshop-help">
-          Drag to rotate or pinch to zoom.{' '}
-          {!details && 'Tap a door, the hood or the liftgate to open or close it. '}
-          Swipe the tray down on mobile or press Escape to close {label}.
-        </span>
-        {!details && <LightSwitch build={library.current} controls={controls} />}
-        {details && controls && (
-          <button type="button" className="icon-btn workshop-rotate"
-            aria-label={spinning ? 'Pause rotation' : 'Resume rotation'}
-            title={spinning ? 'Pause rotation' : 'Resume rotation'} onClick={controls.toggle}>
-            {spinning ? <Pause size={16} aria-hidden="true" /> : <RotateCw size={17} aria-hidden="true" />}
-          </button>
-        )}
-        <button type="button" className="icon-btn workshop-close" aria-label={'Close ' + label}
-          title={'Close ' + label + ' (Esc)'} onClick={close} autoFocus={details}>
-          <X size={20} aria-hidden="true" />
-        </button>
-      </div>
-      {installing && (
-        <div className="workshop-progress">
-          <span>{caption}</span>
-          <button type="button" className="skip-fitting" aria-label="Skip installation" onClick={controls.skipFitting}>
-            <SkipForward size={14} aria-hidden="true" /> Skip
-          </button>
-        </div>
-      )}
-      <aside className="build-panel" id={details ? 'vehicle-details' : 'garage-gear'}
-        ref={tray} aria-label={details ? label : 'Customize Pearl'}>
-        <div className="build-grip" aria-hidden="true" />
-        {children}
-      </aside>
-    </>
-  )
+export function WorkshopPanel({ library, ...panel }) {
+  return <SharedWorkshop {...panel} vehicle="Pearl" model="2022 Toyota RAV4 Hybrid SE AWD"
+    cargoDoor="liftgate" title={panel.details ? '' : buildName(library)} temporary={library.temporary}
+    tools={<LightSwitch build={library.current} controls={panel.controls} />} />
 }
 
 export function BuildPanel({ library, boxOpen, tentOpen, trailerOpen, camperOpen, testingBrakes, ...panel }) {
-  const [tab, setTab] = useState('Parts')
-  const [change, edit] = useState(null)
   const { current, saved, instant } = library
   const { controls } = panel
   return (
     <WorkshopPanel library={library} {...panel}>
-      {change ? (
-        <BuildForm change={change} manage={controls.manageBuild} cancel={() => edit(null)}
-          done={() => { edit(null); setTab('My builds') }} />
-      ) : (
-        <>
-          <div className="build-tabs" role="group" aria-label="Customize Pearl">
-            {['Parts', 'Paint', 'Presets', 'My builds'].map((label) => (
-              <button type="button" key={label} aria-pressed={tab === label}
-                autoFocus={tab === label} onClick={() => {
-                  if (label === 'Paint' && tab !== 'Paint') controls.previewPaint()
-                  setTab(label)
-                }}>
-                {label === 'Paint' && <span className="tab-paint" style={{ backgroundColor: current.paint }} aria-hidden="true" />}
-                {label}{label === 'My builds' && saved.length > 0 && <b>{saved.length}</b>}
-              </button>
-            ))}
-          </div>
-          <div className="build-body" key={tab}>
-            {tab === 'Parts' ? (
-              <Parts build={current} boxOpen={boxOpen} tentOpen={tentOpen} controls={controls}
-                trailerOpen={trailerOpen} camperOpen={camperOpen} testingBrakes={testingBrakes} />
-            ) : tab === 'Paint' ? (
-              <PaintPanel paint={current.paint} controls={controls} />
-            ) : (
-              <BuildList items={tab === 'Presets' ? buildPresets : saved} current={current}
-                load={controls.loadBuild} edit={tab === 'My builds' ? edit : null} />
-            )}
-          </div>
-          <div className="build-footer">
-            <button type="button" role="switch" className="instant-switch" aria-checked={instant}
-              title="Skip installation and removal animations for parts, presets and saved builds"
-              onClick={() => controls.setInstant(!instant)}>
-              <span aria-hidden="true" /> Instant installs
-            </button>
-            <button type="button" className="primary" onClick={() => edit({ action: 'save' })}>
-              <BookmarkPlus size={16} /> Save build
-            </button>
-          </div>
-        </>
-      )}
+      <WorkshopTabs vehicle="Pearl" current={current} savedCount={saved.length} instant={instant}
+        setInstant={controls.setInstant} previewPaint={controls.previewPaint} manage={controls.manageBuild}>
+        {(tab, edit) => tab === 'Parts' ? (
+          <Parts build={current} boxOpen={boxOpen} tentOpen={tentOpen} controls={controls}
+            trailerOpen={trailerOpen} camperOpen={camperOpen} testingBrakes={testingBrakes} />
+        ) : tab === 'Paint' ? (
+          <PaintPanel paint={current.paint} controls={controls} />
+        ) : (
+          <BuildList items={tab === 'Presets' ? buildPresets : saved} current={current}
+            load={controls.loadBuild} edit={tab === 'My builds' ? edit : null} />
+        )}
+      </WorkshopTabs>
     </WorkshopPanel>
   )
 }

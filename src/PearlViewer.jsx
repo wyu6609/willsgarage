@@ -1,14 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  SkipForward,
-  Luggage,
-  Layers3,
-  Camera,
-  Info,
-  Maximize,
   Minus,
-  RotateCw,
-  SlidersHorizontal,
   Rotate3D,
   Plus,
   RotateCcw,
@@ -61,7 +53,7 @@ import {
   doors,
   isHeadlamp,
 } from './inspection'
-import './viewer.css'
+import { GarageDock, VehicleHeading } from './GarageDock.jsx'
 import { ExplodedControls } from './ExplodedControls'
 import {
   advanceCrashTest,
@@ -74,7 +66,6 @@ import {
 import { makeCrashAudio } from './crashAudio.js'
 import { programSettings } from './labPrograms.js'
 import { FreeDriveControls } from './FreeDriveControls'
-import './garageDock.css'
 import { advanceFreeDrive, beginFreePark, createFreeDrive, freeMapFrame } from './freeDrive.js'
 import { createLockFeedback } from './lockFeedback.js'
 import { practiceFeedback, resumePracticeVoice, selectorSound } from './practiceFeedback.js'
@@ -2223,82 +2214,6 @@ function LampIcon() {
   )
 }
 
-// The WebGL canvas is transparent. Recreate the studio behind its pixels,
-// including the heading offset and the inset around detail views.
-function studioPng(canvas) {
-  const image = document.createElement('canvas')
-  image.width = canvas.width
-  image.height = canvas.height
-  const context = image.getContext('2d', { alpha: false })
-  const stage = canvas.parentElement
-  const css = getComputedStyle(stage)
-  const scale = image.height / stage.getBoundingClientRect().height
-  const top = -stage.offsetTop * scale
-  const height = image.height + parseFloat(css.marginBottom) * scale
-  const background = context.createLinearGradient(0, top, 0, top + height)
-  background.addColorStop(0, css.getPropertyValue('--studio-top'))
-  background.addColorStop(0.42, css.getPropertyValue('--studio-mid'))
-  background.addColorStop(1, css.getPropertyValue('--studio-base'))
-  context.fillStyle = background
-  context.fillRect(0, 0, image.width, image.height)
-  context.drawImage(canvas, 0, 0)
-  return new Promise((resolve, reject) => {
-    image.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('PNG encoding failed'))),
-      'image/png',
-    )
-  })
-}
-
-function CameraButton({ controls, onCapture }) {
-  const [status, setStatus] = useState('idle')
-  useEffect(() => {
-    if (status !== 'error') return
-    const timer = setTimeout(() => setStatus('idle'), 5000)
-    return () => clearTimeout(timer)
-  }, [status])
-  async function download() {
-    if (!controls.current || status === 'saving') return
-    onCapture()
-    setStatus('saving')
-    try {
-      const blob = await studioPng(controls.current.renderStill())
-      const link = document.createElement('a')
-      link.download = 'pearl-' + Date.now() + '.png'
-      link.href = URL.createObjectURL(blob)
-      document.body.append(link)
-      try {
-        link.click()
-      } finally {
-        link.remove()
-        setTimeout(() => URL.revokeObjectURL(link.href), 10000)
-      }
-      setStatus('idle')
-    } catch {
-      setStatus('error')
-    }
-  }
-  return (
-    <>
-      <button
-        type="button"
-        className="camera-button"
-        aria-label="Download current view as PNG"
-        title="Download current view as PNG"
-        aria-busy={status === 'saving'}
-        onClick={download}
-      >
-        <Camera size={18} aria-hidden="true" />
-      </button>
-      {status === 'error' && (
-        <span className="camera-error" role="alert">
-          Couldn’t save the image. Try again.
-        </span>
-      )}
-    </>
-  )
-}
-
 export function PearlViewer({
   intro,
   covered,
@@ -2546,26 +2461,9 @@ export function PearlViewer({
         }
       }}
     >
-      <div className="vehicle-heading">
-        <div className="vehicle-copy">
-          <h1>Pearl</h1>
-          <p className="vehicle-model">2022 Toyota RAV4 Hybrid SE AWD</p>
-          <p className="pearl-quote">
-            <q>{pearlSays(view, consoleView)}</q>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="vehicle-info icon-btn"
-          ref={infoButton}
-          aria-label="Vehicle details"
-          aria-expanded={details}
-          aria-controls={details ? 'vehicle-details' : undefined}
-          onClick={() => toggleDrawer('details')}
-        >
-          <Info size={19} />
-        </button>
-      </div>
+      <VehicleHeading name="Pearl" model="2022 Toyota RAV4 Hybrid SE AWD" caption={pearlSays(view, consoleView)}
+        infoButton={infoButton} details={details} toggleDrawer={toggleDrawer} ready={ready}
+        cinemaButton={cinemaButton} enterCinema={enterCinema} />
       {ready && !cinematic && (
         <DriveButton
           trigger={driveButton}
@@ -2583,18 +2481,6 @@ export function PearlViewer({
           load={driveLoad}
           start={startDrive}
         />
-      )}
-      {ready && (
-        <button
-          type="button"
-          ref={cinemaButton}
-          className="icon-btn cinema-entry"
-          title="Cinematic mode"
-          aria-label="Cinematic mode"
-          onClick={enterCinema}
-        >
-          <Maximize size={18} />
-        </button>
       )}
       <div
         ref={stage}
@@ -2727,109 +2613,31 @@ export function PearlViewer({
               close={closeDrawer}
             />
           )}
-          <div
-            className="orbit-dock"
-            ref={dock}
-            data-drawer={drawer === 'drive' ? '' : (drawer ?? '')}
-          >
-            <p id="orbit-help" className="orbit-status" aria-live="polite">
-              <span className="orbit-guide">
-                {view === 'exterior' && <Rotate3D size={17} aria-hidden="true" />}
+          <GarageDock vehicle="pearl" dock={dock} controls={controls} spinning={spinning} drawer={drawer} setDrawer={setDrawer}
+            toggleDrawer={toggleDrawer} activeView={activeView} gearButton={gearButton} viewButton={viewButton}
+            controlsButton={controlsButton} explodeButton={explodeButton}
+            intro={intro || suspended} installing={installing}
+            equipped={library.current.paint !== ORIGINAL_PAINT || !!library.current.spoiler || library.current.roof !== 'none' ||
+                  library.current.hitch !== 'none' || frontLights.some(id => library.current[id]) ||
+                  library.current.sport || library.current.wheels}
+            enterInspection={() => {
+              if (effects) controls.current.prepareInspection()
+              enterInspection()
+            }}
+            views={<ViewSelector controls={controls} view={view} opened={opened} close={closeDrawer} />}
+            guide={<>                {view === 'exterior' && <Rotate3D size={17} aria-hidden="true" />}
                 {view === 'exterior' && rackCaption ? (
                   rackCaption
                 ) : (
                   <Guidance view={view} consoleView={consoleView} catFocused={catFocused} />
                 )}
-              </span>
-              {installing && (
-                <button className="skip-fitting" type="button" onClick={() => controls.current.skipFitting()}
-                  aria-label="Skip installation">
-                  <SkipForward size={14} aria-hidden="true" /> Skip
-                </button>
-              )}
-              <span className="orbit-keyboard">
-                {view === 'exterior' && 'L inspects a headlight. '}
+              </>}
+            keys={<>                {view === 'exterior' && 'L inspects a headlight. '}
                 {isHeadlamp(view) && 'L returns to the exterior. '}
                 {view === 'cabin' && 'Tap a visible door panel to open or close it. C toggles the center console close-up. '}
                 Arrow keys rotate and tilt. Plus and minus zoom. Home resets the view.
-              </span>
-            </p>
-            <div className="orbit-media" role="group" aria-label="View tools and accessories">
-              <button
-                type="button"
-                className="spin-button"
-                data-spinning={spinning}
-                onClick={() => {
-                  setDrawer(null)
-                  controls.current?.toggle()
-                }}
-                aria-label={spinning ? 'Pause 360° auto-spin' : 'Start 360° auto-spin'}
-                title={spinning ? 'Pause 360° auto-spin' : 'Start 360° auto-spin'}
-              >
-                <RotateCw size={18} aria-hidden="true" />
-              </button>
-              <CameraButton controls={controls} onCapture={() => setDrawer(null)} />
-              <button
-                type="button"
-                className="garage-gear"
-                ref={gearButton}
-                aria-label="Accessories and builds"
-                aria-expanded={drawer === 'gear'}
-                aria-controls={drawer === 'gear' ? 'garage-gear' : undefined}
-                title="Accessories, presets and saved builds"
-                data-equipped={library.current.paint !== ORIGINAL_PAINT || !!library.current.spoiler || library.current.roof !== 'none' ||
-                  library.current.hitch !== 'none' || frontLights.some(id => library.current[id]) ||
-                  library.current.sport || library.current.wheels}
-                onClick={() => toggleDrawer('gear')}
-              >
-                <Luggage size={18} aria-hidden="true" />
-                <span className="gear-long">Accessories</span>
-                <span className="gear-short">Build</span>
-                <ChevronDown size={14} aria-hidden="true" />
-              </button>
-            </div>
-            <button
-              type="button"
-              className="garage-views"
-              ref={viewButton}
-              aria-label={'Views, ' + activeView}
-              aria-expanded={drawer === 'views'}
-              aria-controls={drawer === 'views' ? 'garage-views' : undefined}
-              onClick={() => toggleDrawer('views')}
-            >
-              {activeView} <ChevronDown size={15} aria-hidden="true" />
-            </button>
-            {drawer === 'views' && (
-              <ViewSelector controls={controls} view={view} opened={opened} close={closeDrawer} />
-            )}
-            <div className="orbit-actions">
-              <button
-                type="button"
-                ref={explodeButton}
-                className="explode-button"
-                data-pulse={!intro && !suspended && !expanded}
-                aria-label="Exploded view"
-                title="Exploded view"
-                onClick={() => {
-                  if (effects) controls.current.prepareInspection()
-                  enterInspection()
-                }}
-              >
-                <Layers3 size={18} aria-hidden="true" /> <span>Explode</span>
-              </button>
-              <button
-                type="button"
-                className="expand-controls"
-                aria-label="Controls"
-                ref={controlsButton}
-                aria-expanded={expanded}
-                aria-controls="viewer-controls"
-                onClick={() => toggleDrawer('controls')}
-              >
-                <SlidersHorizontal size={17} /> Controls
-              </button>
-            </div>
-            <div id="viewer-controls" className="viewer-controls garage-popover" hidden={!expanded}>
+              </>}
+          >
               <div className="controls-inner">
                 <div className="control-row">
                   <div
@@ -2941,8 +2749,7 @@ export function PearlViewer({
                   <span className="orbit-touch">Pinch to zoom · Drag up or down to tilt</span>
                 </p>
               </div>
-            </div>
-          </div>
+          </GarageDock>
         </>
       )}
       {editingPlate && (

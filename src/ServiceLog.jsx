@@ -12,6 +12,7 @@ import {
 import { date, fmt, recordId, money, Photo, Facts } from './ui'
 import { details } from './recordDetails'
 import { dealerVisits } from './data'
+import { camryHistory } from './camry/records.js'
 
 const titles = {
   '2026-10-14': 'Oil, rotation & plan',
@@ -154,7 +155,40 @@ function RecordDetails({ r, remove }) {
   )
 }
 
-export function ServiceLog({ records, remove, download, open, initialId }) {
+export function ServiceLog({ car, records: entries, remove, download, open, initialId }) {
+  const camry = car === 'camry'
+  const records = camry ? camryHistory(entries) : entries
+  return (
+    <section className="subpage log-page">
+      <div className="page-title">
+        <div>
+          <h1>Service log</h1>
+          {camry ? (
+            <p>Camry TRD · {records.length} {records.length === 1 ? 'record' : 'records'}</p>
+          ) : (
+            <button className="counts" onClick={() => open('visits')}>
+              {records.length} records · {dealerVisits.length} dealer visits <Info size={15} />
+            </button>
+          )}
+        </div>
+        <button className="secondary export" onClick={download} aria-label="Export log">
+          <Download size={17} />
+          <span>Export</span>
+        </button>
+      </div>
+      {camry && !records.length ? (
+        <div className="list empty">
+          <p>No services logged for this Camry yet.</p>
+          <button className="text-link" onClick={() => open('entry')}>Add your first record</button>
+        </div>
+      ) : (
+        <ServiceTable key={car} records={records} initialId={initialId} camry={camry} remove={remove} />
+      )}
+    </section>
+  )
+}
+
+function ServiceTable({ records, initialId, camry, remove }) {
   const [active, setActive] = useState(initialId)
   const [q, search] = useState('')
   const [filter, setFilter] = useState('All')
@@ -226,19 +260,7 @@ export function ServiceLog({ records, remove, download, open, initialId }) {
       row.scrollIntoView({ block: 'start' })
   }, [active])
   return (
-    <section className="subpage log-page">
-      <div className="page-title">
-        <div>
-          <h1>Service log</h1>
-          <button className="counts" onClick={() => open('visits')}>
-            {records.length} records · {dealerVisits.length} dealer visits <Info size={15} />
-          </button>
-        </div>
-        <button className="secondary export" onClick={download} aria-label="Export log">
-          <Download size={17} />
-          <span>Export</span>
-        </button>
-      </div>
+    <>
       <div className="tool-row">
         <div className="search">
           <Search size={18} />
@@ -271,7 +293,7 @@ export function ServiceLog({ records, remove, download, open, initialId }) {
             onChange={(e) => setFilter(e.target.value)}
           >
             <option value="All">All services</option>
-            {serviceTypes.map((t) => (
+            {serviceTypes.filter((t) => !camry || t !== 'Purchase').map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
@@ -390,6 +412,6 @@ export function ServiceLog({ records, remove, download, open, initialId }) {
         </table>
         {list.length === 0 && <div className="empty">No records match your search.</div>}
       </div>
-    </section>
+    </>
   )
 }

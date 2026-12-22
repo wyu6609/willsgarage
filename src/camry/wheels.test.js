@@ -18,6 +18,42 @@ const close = (value, target, delta = 1e-5) => assert.ok(Math.abs(value - target
 const bounds = part => new T.Box3().setFromObject(part, true)
 const select = section => parts.filter(p => p.userData.section === section)
 
+test('TRD tread is 1590 mm front and 1595 rear, with only the forged wheels moving outward', () => {
+  // Use the tire axis, since the raised lettering adds width on just one face.
+  for (const [axle, track] of [['Front', 1.590], ['Rear', 1.595]]) {
+    const axleParts = parts.filter(p => p.name.startsWith(axle))
+    for (const part of axleParts) {
+      const side = part.name.includes('left') ? 1 : -1
+      const z = track / 2 + (part.userData.section === 'bronze' ? .010 : 0)
+      for (const child of part.children) close(child.position.z, side * z, 1e-7)
+    }
+  }
+})
+
+test('both suspension kits meet fixed upper towers after the front and rear tracks diverge', () => {
+  const v = new T.Vector3()
+  for (const damper of parts.filter(g => g.userData.damper && !g.userData.damper.spring)) {
+    const front = damper.name.startsWith('Front')
+    const s = damper.name.includes('left') ? 1 : -1
+    const lower = new T.Vector3(front ? -1.4125 : 1.4125, .382, (front ? .630 : .6325) * s)
+    const tower = new T.Vector3(front ? -1.37 : 1.4125, front ? .785 : .754, (front ? .595 : .607) * s)
+    // Both ends of the 14 mm top fastener lie along the damper axis.
+    const axis = tower.clone().sub(lower).normalize()
+    const mesh = damper.children[0]
+    mesh.updateWorldMatrix(true, false)
+    const points = mesh.geometry.attributes.position
+    for (const distance of [-.007, .007]) {
+      const cap = tower.clone().addScaledVector(axis, distance)
+      let error = Infinity
+      for (let i = 0; i < points.count; i++) {
+        v.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld)
+        error = Math.min(error, v.distanceTo(cap))
+      }
+      assert.ok(error < 1e-6, damper.name)
+    }
+  }
+})
+
 test('factory and bronze tires clear a lowered arch and meet the floor on both axles', () => {
   for (const section of ['wheels', 'bronze']) {
     const wheels = select(section)
@@ -27,7 +63,8 @@ test('factory and bronze tires clear a lowered arch and meet the floor on both a
       const box = bounds(wheel)
       const center = box.getCenter(new T.Vector3())
       close(Math.abs(center.x), 1.4125)
-      close(Math.abs(center.z), section === 'bronze' ? .817 : .807, .0005)
+      const halfTrack = center.x < 0 ? .795 : .7975
+      close(Math.abs(center.z), halfTrack + (section === 'bronze' ? .010 : 0), .0005)
       close(box.max.z - box.min.z, .235, .0005) // includes raised sidewall lettering
       close(box.min.y, 0, .0005)
       close(box.max.y, .670, .0005)
@@ -81,6 +118,7 @@ test('both offsets align all five stud holes and preserve the hub face', () => {
   for (const wheel of [...select('wheels'), ...select('bronze')]) {
     const origin = bounds(wheel).getCenter(new T.Vector3())
     const side = Math.sign(origin.z)
+    const halfTrack = origin.x < 0 ? .795 : .7975
     const corner = parts.filter(part => {
       const at = bounds(part).getCenter(new T.Vector3())
       return Math.sign(origin.x) === Math.sign(at.x) && Math.sign(at.z) === side
@@ -94,10 +132,10 @@ test('both offsets align all five stud holes and preserve the hub face', () => {
         origin.x + .05715 * Math.cos(angle), .335 + .05715 * Math.sin(angle), side
       ), new T.Vector3(0, 0, -side))
       assert.equal(ray.intersectObject(wheel).length, 0)
-      close(ray.intersectObject(nuts)[0].point.z * side, .8845)
-      close(ray.intersectObject(rotor)[0].point.z * side, .870)
+      close(ray.intersectObject(nuts)[0].point.z * side, halfTrack + .0775)
+      close(ray.intersectObject(rotor)[0].point.z * side, halfTrack + .063)
       ray.ray.origin.x += .01
-      close(ray.intersectObject(wheel)[0].point.z * side, .861)
+      close(ray.intersectObject(wheel)[0].point.z * side, halfTrack + .054)
     }
   }
 })
@@ -152,7 +190,7 @@ test('coilover swap clears both rotors, fender arches and the ground along the r
           // During removal the body is lifted by 85 mm and wheels by 40 mm.
           if (z > .88 && z < .922)
             arch = Math.min(arch, .371 - Math.hypot(x, Math.max(0, v.y - .42)))
-          if (z > .791 && z < .823)
+          if (Math.abs(z - (front ? .795 : .7975)) < .016)
             rotor = Math.min(rotor, Math.hypot(x, v.y - .375) - (front ? .16383 : .1405))
           ground = Math.min(ground, v.y)
         }

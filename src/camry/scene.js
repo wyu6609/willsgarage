@@ -58,16 +58,16 @@ export function mountCamry(canvas, initial, events) {
   let revStart = null, listFor = null
   const angles = {
     engine: [-1.25, .31], suspension: [2.04, .45], exhaust: [1.91, .69],
-    wiring: [.69, 1.12], bay: [.54, .84], wheels: [.69, .29],
+    chassis: [2.08, -.58], wiring: [.69, 1.12], bay: [.54, .84], wheels: [.69, .29],
   }
   let manual = false, skipRequested = false, label = ''
   let working = '', dragged = false, selection = '', highlights = []
   const wake = () => {
-    if (!frame && alive && !document.hidden) frame = requestAnimationFrame(paint)
+    if (!frame && alive && !state.covered && !document.hidden) frame = requestAnimationFrame(paint)
   }
   function view(name) {
     manual = true
-    const [a, e] = views[name]
+    const [a, e] = (name === 'inspection' && angles[state.focus]) || views[name]
     wantAngle = nearerAngle(angle, a)
     wantElevation = e
     wantZoom = 1
@@ -104,6 +104,7 @@ export function mountCamry(canvas, initial, events) {
   }
   function paint(now) {
     frame = 0
+    if (state.covered || !alive) return
     const dt = Math.max(.001, Math.min((now - last) * .001, .067))
     last = now
     const { build, instant, inspecting, focus, selected, spin, cabin } = state
@@ -126,7 +127,7 @@ export function mountCamry(canvas, initial, events) {
         wantZoom = 1
       }
     }
-    if (spin && !cabin && !working && !fingers.size) wantAngle += dt * .245
+    if (spin && !cabin && !working && !fingers.size) wantAngle += dt * (state.cinematic ? .112 : .185)
     angle = approach(angle, wantAngle, step)
     elevation = approach(elevation, wantElevation, step)
     zoom = approach(zoom, wantZoom, step)
@@ -249,7 +250,8 @@ export function mountCamry(canvas, initial, events) {
   }, { passive: false })
   listen(canvas, 'keydown', e => {
     const dir = { ArrowLeft: [-36, 0], ArrowRight: [36, 0], ArrowDown: [0, -36], ArrowUp: [0, 36] }
-    if (dir[e.key]) turn(...dir[e.key])
+    if (e.key === 'Home') view(state.inspecting ? 'inspection' : state.cabin ? 'cabin' : 'front')
+    else if (dir[e.key]) turn(...dir[e.key])
     else if (e.key === '+' || e.key === '=') scale(1.15)
     else if (e.key === '-') scale(1 / 1.15)
     else return
@@ -268,12 +270,17 @@ export function mountCamry(canvas, initial, events) {
   size()
   return {
     view, scale,
+    renderStill() {
+      renderer.render(scene, camera)
+      return canvas
+    },
     skip() { skipRequested = true; wake() },
     rev() { revStart = performance.now(); wake() },
     update(next) {
       if (next.cabin !== state.cabin || next.inspecting !== state.inspecting) {
         view(next.cabin ? 'cabin' : next.inspecting ? 'inspection' : 'front')
-        if (next.cabin || state.cabin) {
+        // Never carry an underside inspection angle into the studio floor.
+        if (next.cabin || state.cabin || (state.inspecting && elevation < 0)) {
           angle = wantAngle
           elevation = wantElevation
           zoom = 1

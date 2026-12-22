@@ -5,7 +5,7 @@ import { parseRoute, routePath } from '../routes.js'
 import { read, persist } from '../storage.js'
 
 test('Pages routes and shared inspection links preserve the chosen vehicle', () => {
-  for (const base of ['/', '/willsgarage/']) for (const route of ['overview', 'exploded']) {
+  for (const base of ['/', '/willsgarage/']) for (const route of ['overview', 'exploded', 'maintenance', 'health', 'recall']) {
     for (const vehicle of ['camry', 'rav4']) {
       const url = new URL(modelUrl(routePath(route, base), vehicle), 'https://example.org')
       assert.deepEqual(parseRoute(url), { base, route })
@@ -38,10 +38,14 @@ test('the sandbox never writes to the original Pages site storage', t => {
     else delete globalThis.localStorage
   })
   assert.equal(read('builds', null), null)
-  for (const key of ['car', 'builds', 'camry', 'hybrid', 'plate', 'odo', 'custom'])
+  for (const key of ['car', 'builds', 'camry', 'hybrid', 'plate', 'odo', 'custom', 'camryOdo', 'camryRecords'])
     assert.ok(persist(key, key))
   assert.equal(saved.get('pearl-builds-v1'), '"original"')
-  assert.equal(saved.size, 8)
+  assert.equal(saved.size, 10)
+  assert.equal(read('odo'), 'odo')
+  assert.equal(read('custom'), 'custom')
+  assert.equal(read('camryOdo'), 'camryOdo')
+  assert.equal(read('camryRecords'), 'camryRecords')
   assert.equal(read('builds'), 'builds')
   assert.equal(read('camry'), 'camry')
 })

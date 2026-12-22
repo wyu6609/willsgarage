@@ -29,7 +29,7 @@ function finishes() {
     glass: standard(0x1c2a36, .09, .36, { transparent: true, opacity: .5, depthWrite: false }),
     red: standard(0xde1020, .24, .32), metal: standard(0xa2a6a9, .42, .68),
     led: lamp(0xf4f6ff, 0xdeefff, 2.6), amber: lamp(0xff8d13, 0xff6800, 1.5),
-    tail: lamp(0xca0721, 0xff0713, 1.4), interior: standard(0x26272b, .72),
+    tail: lamp(0xb40619, 0xf80009, .85), interior: standard(0x26272b, .72),
   }
 }
 

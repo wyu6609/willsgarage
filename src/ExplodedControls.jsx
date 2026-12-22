@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
-import { Layers3, Minus, Plus, RotateCcw, X, Scan } from 'lucide-react'
+import { AssemblyStrip } from './AssemblyStrip.jsx'
+import { Layers3, X } from 'lucide-react'
 import './exploded.css'
 
 const tabs = {
@@ -299,44 +300,9 @@ export function ExplodedControls({ state, controls, stage, trigger, onDone }) {
             ) : (hint ?? 'Drag to rotate · Tap a part to trace it')
           )}
         </div>
-        <div className="assembly-strip">
-          <button
-            type="button"
-            className="assembly-action"
-            onClick={() => controls.current.separate(target ? 0 : 1, true)}
-          >
-            {target ? <RotateCcw size={16} /> : <Layers3 size={16} />}
-            {target ? 'Assemble' : 'Explode'}
-          </button>
-          <label>
-            <input
-              aria-label="Part separation"
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              value={level}
-              onChange={(e) => controls.current.separate(Number(e.target.value) / 100, false)}
-            />
-            <span>{level}%</span>
-          </label>
-          <div className="assembly-zoom">
-            <button type="button" aria-label="Zoom out" onClick={() => controls.current.zoomOut()}>
-              <Minus size={17} />
-            </button>
-            <button
-              type="button"
-              aria-label="Fit to view"
-              title="Fit to view"
-              onClick={() => change(mode)}
-            >
-              <Scan size={17} />
-            </button>
-            <button type="button" aria-label="Zoom in" onClick={() => controls.current.zoomIn()}>
-              <Plus size={17} />
-            </button>
-          </div>
-        </div>
+        <AssemblyStrip level={level} target={target} fit={() => change(mode)}
+          separate={(value, animate) => controls.current.separate(value, animate)}
+          zoomIn={() => controls.current.zoomIn()} zoomOut={() => controls.current.zoomOut()} />
       </div>
     </div>
   )

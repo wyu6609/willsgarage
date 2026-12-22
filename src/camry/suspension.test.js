@@ -78,7 +78,7 @@ test('rear links meet the knuckle and avoid the full tire envelope on each side'
         for (let i = 0; i < pos.count; i++) {
           const radial = Math.hypot(pos.getX(i) - 1.4125, pos.getY(i) - .335)
           if (radial >= .235 && radial <= .335)
-            assert.ok(Math.abs(pos.getZ(i)) < .6895, arm.name)
+            assert.ok(Math.abs(pos.getZ(i)) < .7975 - .1175, arm.name)
         }
       }
     }

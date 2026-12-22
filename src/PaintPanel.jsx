@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Check, Pipette, RotateCcw } from 'lucide-react'
-import { ORIGINAL_PAINT, paints, paintIsLight, paintName, paintRGB, parsePaint, withChannel } from './paint.js'
+import { paints, paintIsLight, paintRGB, parsePaint, withChannel } from './paint.js'
 
 const channels = ['Red', 'Green', 'Blue']
 
@@ -40,7 +40,9 @@ function PaintField({ label, value, onEdit, hex = false }) {
   )
 }
 
-export function PaintPanel({ paint, controls }) {
+export function PaintPanel({ paint, controls, palette = paints }) {
+  const [original, originalName] = palette[0]
+  const name = palette.find(([hex]) => hex === paint)?.[1] ?? 'Custom color'
   const { setPaint, savePaint } = controls
   const values = paintRGB(paint)
   return (
@@ -53,18 +55,18 @@ export function PaintPanel({ paint, controls }) {
             onChange={(e) => setPaint(e.target.value, true)} onBlur={savePaint} />
         </label>
         <div className="paint-label">
-          <strong>{paintName(paint)}</strong>
+          <strong>{name}</strong>
           <small>Gloss paint</small>
         </div>
         <PaintField label="Hex color" value={paint.toUpperCase()} hex onEdit={setPaint} />
-        <button type="button" className="paint-reset" title="Restore Blizzard Pearl"
-          aria-label="Reset paint to Blizzard Pearl" disabled={paint === ORIGINAL_PAINT}
-          onClick={() => setPaint(ORIGINAL_PAINT)}>
+        <button type="button" className="paint-reset" title={'Restore ' + originalName}
+          aria-label={'Reset paint to ' + originalName} disabled={paint === original}
+          onClick={() => setPaint(original)}>
           <RotateCcw size={17} aria-hidden="true" />
         </button>
       </div>
       <div className="paint-palette" role="group" aria-label="Paint swatches">
-        {paints.map(([hex, name]) => (
+        {palette.map(([hex, name]) => (
           <button type="button" key={hex} title={name} aria-label={name}
             aria-pressed={hex === paint} onClick={() => setPaint(hex)}>
             <span className="paint-finish" style={{ '--paint': hex, color: paintIsLight(hex) ? '#111' : 'white' }}>

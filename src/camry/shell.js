@@ -86,17 +86,17 @@ const axle = 1.4125, r = .371
 const half = y => y < .335 ? r + .019 * ((.335 - y) / .17) ** 2 :
   Math.sqrt(Math.max(0, r ** 2 - (y - .335) ** 2))
 const belt = x => at(x, [[-1.94, .815], [-1.46, .876], [-.87, .92], [-.55, .905],
-  [.17, .909], [1.05, .944], [1.6, .975], [1.94, .945]])
+  [.17, .918], [1.05, .95], [1.245, .955], [1.575, .982], [1.803, .994], [1.94, .991]])
 const upper = x => at(x, [[-1.94, .895], [-1.51, .856], [-.87, .81], [0, .805], [1.1, .82], [1.6, .816], [1.94, .8]])
-const joinWidth = y => at(y, [[.165, .88], [.27, .903], [.55, .917], [.72, .912], [.815, .895], [.945, .8]])
+const joinWidth = (x, y) => at(y, [[.165, .88], [.27, .903], [.55, .917], [.72, .912], [.815, .895], [x > 0 ? .991 : .945, .8]])
 // The shoulder rises out of the front wheel flare and carries both
 // handles. Use the same datum for the press tool, seams and hardware.
-const shoulderAt = x => Math.min(.831 + .035 * x, belt(x) - .055)
+const shoulderAt = x => Math.min(.831 + .035 * x + .016 * ramp(x, 1.08, 1.73), belt(x) - .055)
 const lowerAt = x => .515 + .127 * x + .014 * x * x
 const gripX = front => front ? .055 : 1.041
 function width(x, y) {
   const end = ramp(Math.abs(x), 1.62, 1.94)
-  const flank = joinWidth(y) + (upper(x) - joinWidth(belt(x))) * ramp(y, .742, belt(x))
+  const flank = joinWidth(x, y) + (upper(x) - joinWidth(x, belt(x))) * ramp(y, .742, belt(x))
   const arch = Math.exp(-(((Math.abs(x) - axle) / .495) ** 4))
   const shoulder = shoulderAt(x)
   const crown = at(y, [[.165, .854], [.21, .865], [.26, .869], [.37, .878],
@@ -215,13 +215,15 @@ function sides(g, m, s) {
 // Upper sections. Parametric windshield and backlight share their edges
 // with the cowl, black roof, deck lid and both pillars.
 const cowl = u => [-1.05 + .18 * u * u, .96 - .04 * u * u, .76 * u]
-const frontRoof = u => [-.345 + .064 * u * u, 1.378 - .045 * u * u, .615 * u]
-const rearRoof = u => [.77 + .048 * u * u, 1.315 - .045 * u * u, .615 * u]
-const back = u => [1.6, 1 - .025 * u * u, .603 * u]
+const frontRoof = u => [-.345 + .064 * u * u, 1.394 - .049 * u * u, .615 * u]
+const rearRoof = u => [.819 + .047 * u * u, 1.345 - .049 * u * u, .615 * u]
+// Calibrated against the wheel centers in the 2022 side elevation.
+const glassBase = 1.803
+const back = u => [glassBase, 1.062 - .038 * u * u, .603 * u]
 const arch = t => 4 * t * (1 - t)
 function crown(u, t) {
   const p = mix(frontRoof(u), rearRoof(u), t)
-  p[1] += (.062 + .022 * (.5 - t)) * arch(t)
+  p[1] += (.057 + .012 * (.5 - t)) * arch(t)
   p[2] += .011 * u * arch(t)
   return p
 }
@@ -235,7 +237,7 @@ function windshield(u, t) {
 
 export function rearWindow(u, t) {
   const p = mix(rearRoof(u), back(u), t)
-  p[1] += .015 * arch(t)
+  p[1] += .022 * arch(t)
   p[2] += .036 * u * arch(t)
   return p
 }
@@ -258,12 +260,12 @@ function upperBody(k) {
     line(rear, m.trim, points, .0008, 3)
   }
   // Glazed satellite antenna fairing.
-  box(roof, m.gloss, [.635, 1.364, 0], [.163, .023, .083], .011, -.19)
+  box(roof, m.gloss, [.67, 1.376, 0], [.163, .023, .083], .011, -.19)
   surface(roof, m.gloss, samples(12, t => samples(18, v => {
     const q = 2 * Math.PI * v
     return [
-      .635 + .045 * t + .08 * (1 - t * .94) * Math.cos(q),
-      1.361 - .014 * Math.cos(q) * (1 - t) + .048 * t,
+      .67 + .045 * t + .08 * (1 - t * .94) * Math.cos(q),
+      1.378 - .017 * Math.cos(q) * (1 - t) + .05 * t,
       .04 * (1 - t * .95) * Math.sin(q),
     ]
   })))
@@ -282,8 +284,8 @@ function upperBody(k) {
     box(roof, m.interior, [-.207, 1.329, s * .363], [.173, .025, .386], .012, .117)
   }
   const shelf = group('Rear parcel shelf', 'cabin', [.51, .54, 0])
-  box(shelf, m.interior, [1.339, .938, 0], [.507, .054, 1.369], .021)
-  box(shelf, m.black, [1.305, .608, 0], [.065, .66, 1.31], .01, -.12)
+  box(shelf, m.interior, [1.439, .938, 0], [.707, .054, 1.369], .021)
+  box(shelf, m.black, [1.312, .67, 0], [.065, .535, 1.31], .01, -.12)
   box(shelf, m.black, [1.488, .977, 0], [.092, .043, .33], .01)
   box(shelf, m.tail, [1.534, .976, 0], [.008, .019, .277])
   for (const s of [-1, 1]) {
@@ -385,8 +387,8 @@ function hood(k) {
 }
 
 const glassTop = x => at(x, [[-.87, .92], [-.772, .979], [-.632, 1.052], [-.464, 1.14], [-.31, 1.217],
-  [-.216, 1.256], [-.12, 1.286], [.025, 1.313], [.203, 1.329], [.347, 1.33], [.527, 1.323], [.671, 1.311],
-  [.828, 1.29], [.916, 1.266], [1.034, 1.204], [1.15, 1.126], [1.22, 1.065], [1.245, 1.026]])
+  [-.216, 1.26], [-.12, 1.294], [.025, 1.326], [.203, 1.344], [.347, 1.345], [.527, 1.337], [.671, 1.319],
+  [.828, 1.281], [.916, 1.248], [1.034, 1.187], [1.15, 1.112], [1.22, 1.055], [1.245, 1.018]])
 function windowPoint(s, x, t, d = 0) {
   const a = belt(x), b = Math.max(a, glassTop(x))
   const y = lerp(a, b, t)
@@ -408,7 +410,7 @@ function pillars(k, s, side) {
   })))
   line(a, m.trim, samples(36, t => rail(lerp(-.87, .856, t))), .011)
   const b = group(side + ' centre pillar', 'body', [0, .17, s * .976])
-  surface(b, m.black, [[.205, .253, .762], [.194, .72, .769], [.218, .911, .756], [.245, 1.318, .628]]
+  surface(b, m.black, [[.205, .253, .762], [.194, .72, .769], [.218, .911, .756], [.245, 1.34, .628]]
     .map(([x, y, z]) => [[x - .038, y, z], [x + .038, y, z], [x + .038, y, z - .036], [x - .038, y, z - .036], [x - .038, y, z]]
       .map(([u, v, w]) => [u, v, s * w])))
   // The weatherseal runs along the inboard side of the aperture and
@@ -429,7 +431,7 @@ function pillars(k, s, side) {
   const quarterRail = t => {
     if (t <= .5) return rail(lerp(.856, 1.245, t * 2))
     if (t < .65) return windowPoint(s, 1.245, (.65 - t) / .15)
-    const x = lerp(1.245, 1.6, (t - .65) / .35)
+    const x = lerp(1.245, glassBase, (t - .65) / .35)
     return edge(x, belt(x), s)
   }
   function surfacePoint(t, u) {
@@ -447,9 +449,9 @@ function pillars(k, s, side) {
   }))
   surface(c, m.interior, rearTrim)
   line(c, m.rubber, rearTrim.map(row => row.at(-1)), .012)
-  const rim = t => lerp(.975, .976 - .031 * (.603 / .8) ** 2, t)
+  const rim = t => lerp(back(1)[1], 1.022 - .031 * (.603 / .8) ** 2, t)
   surface(c, m.paint, samples(12, t => samples(10, u => {
-    const x = 1.6 + .34 * t, z = lerp(.603, upper(x), u)
+    const x = lerp(glassBase, 1.94, t), z = lerp(.603, upper(x), u)
     const y = lerp(rim(t), belt(x), u) - .004 * t * arch(u)
     return [x, y, s * z]
   })))
@@ -637,7 +639,7 @@ function skirt(k, s, side) {
   const g = group(side + ' TRD side skirt', 'aero', [0, -.35, s * .58])
   const stations = [[-1.018, .23], [-.89, .218], [-.82, .216], [-.748, .195], [-.68, .174], [-.61, .171],
     [0, .17], [.823, .17], [.878, .184], [.905, .214], [.936, .226], [1.016, .226]]
-  const row = ([x, y], dz, h) => [x, h ?? y, s * (dz + .009 * x * x)]
+  const row = ([x, y], dz, h) => [x, h ?? y, s * (dz + .0048 * x * x)]
   const curve = (dz, h) => stations.map(st => row(st, dz, h))
   const top = stations.map(([x, h]) => row([x, h], .903))
   surface(g, m.paint, [curve(.848, .24), curve(.882, .224), curve(.88, .173), curve(.857, .163)])
@@ -652,7 +654,7 @@ function filler(g, m, s) {
   for (let i = 0; i <= 72; i++) {
     const angle = i * Math.PI / 36
     const p = n => Math.sign(n) * Math.abs(n) ** .55
-    const x = 1.566 + .111 * p(Math.cos(angle)), y = .867 + .075 * p(Math.sin(angle))
+    const x = 1.566 + .111 * p(Math.cos(angle)), y = .877 + .075 * p(Math.sin(angle))
     seam.push([x, y, s * (width(x, y) + .0018)])
   }
   line(g, m.trim, seam, .002)

@@ -4,6 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 // Coordinates are millimeters from each axle center, local +Z faces out.
 // Toyota's 2022 Camry press kit specifies a 19x8.5 rim, 235/40R19 tire and
 // 12.9-inch front discs. The TE37 Ultra M-Spec F1 has 10 mm less offset.
+// 2WD owner's manual p. 574, tread footnote 5 (TRD with 235/40R19).
+// https://www.manuals.co.uk/toyota/camry-2022/manual?p=575
+export const halfTrackMm = front => (front ? 1590 : 1595) / 2
+const factoryET = 45, bronzeET = 35
 const tau = Math.PI * 2
 const polar = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z]
 const boltCircle = 114.3 / 2
@@ -190,7 +194,7 @@ function trdBadge(add) {
 
 function rim(add, bronze) {
   const color = bronze ? 0xaf7c52 : 0x24252b
-  const offset = bronze ? 35 : 45
+  const offset = bronze ? bronzeET : factoryET
   add(color, lathe([
     [232, -111], [245, -112], [248, -108], [242, -102],
     [242, 105], [249, 111], [246, 115], [232, 115], [226, 110],
@@ -372,7 +376,10 @@ const gold = 0xe0a847
 function strut(add, front, side, sport) {
   // Camry XV70. MacPherson front end and separate rear spring and shock.
   // BR-style height collars, black threaded body and adjustable front plate.
-  const start = [0, 47, -165], end = [front ? 42.5 * side : 0, front ? 450 : 419, front ? -212 : -200]
+  // The lower eye moves with the knuckle. The tower stays on its chassis mount.
+  const tower = front ? 595 : 607
+  const start = [0, 47, -165]
+  const end = [front ? 42.5 * side : 0, front ? 450 : 419, tower - halfTrackMm(front)]
   const { shape, profile, perch, spring, threads, length } = suspension(add, start, end)
   profile(graphite, [[1, 0], [26, 0], [26, .25], [22, .25], [22, .56], [1, .56]])
   profile(steel, [[11, .55], [11, .97]])
@@ -412,7 +419,9 @@ function strut(add, front, side, sport) {
 }
 
 function rearSpring(add, sport) {
-  const start = [0, -85, -307], end = [0, 195, -307]
+  // Rear springs sit on the independent arm's 500 mm saddle.
+  const z = 500 - halfTrackMm(false)
+  const start = [0, -85, z], end = [0, 195, z]
   const { profile, perch, spring, threads } = suspension(add, start, end)
   profile(iron, [[1, 0], [63, 0], [63, .03], [30, .03], [30, .072], [1, .072]])
   profile(shadow, [[1, .95], [60, .95], [60, 1], [1, 1]])
@@ -446,9 +455,9 @@ export function addWheels(k) {
       const label = (front ? 'Front ' : 'Rear ') + (side > 0 ? 'left ' : 'right ')
       const group = (name, section, z, y = 0, dx = 0) =>
         k.group(label + name, section, [dx, y, z * side])
-      const mount = (target, source, track = 0.807) => {
+      const mount = (target, source, outsetMm = 0) => {
         const mesh = source.clone()
-        mesh.position.set(x, 0.335, side * track)
+        mesh.position.set(x, 0.335, side * (halfTrackMm(front) + outsetMm) * .001)
         if (side < 0) mesh.rotation.y = Math.PI
         target.add(mesh)
       }
@@ -459,8 +468,8 @@ export function addWheels(k) {
       mount(lugs, nuts)
       mount(factory, trd)
       mount(factory, rubber)
-      mount(bronze, forged, 0.817)
-      mount(bronze, rubber, 0.817)
+      mount(bronze, forged, factoryET - bronzeET)
+      mount(bronze, rubber, factoryET - bronzeET)
       mount(group(front ? 'vented brake rotor' : 'solid brake rotor', 'brakes', 0.69), rotor)
       mount(group(front ? 'dual-piston caliper' : 'single-piston caliper', 'brakes', 0.64, 0.14, front ? -0.31 : 0.31),
         casting(cast, add => caliper(add, front, side)))

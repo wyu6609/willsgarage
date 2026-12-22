@@ -362,7 +362,8 @@ main {
 .summary-arrow {
   color: #747982;
 }
-.edit-mileage {
+.edit-mileage,
+.summary-label + .summary-arrow {
   margin-left: auto;
 }
 .ring,

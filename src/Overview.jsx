@@ -3,12 +3,13 @@ import { CalendarDays, Check, ChevronRight, Gauge, Pencil } from 'lucide-react'
 import { date, fmt, Facts, Disclosure } from './ui'
 import { buildName } from './builds.js'
 import { paintName } from './paint.js'
+import { CamryViewer } from './camry/CamryViewer'
 import { INTERVAL } from './data'
 // Keep drive physics, scene controls and SUV-only assets off the Camry entry path.
 const PearlViewer = React.lazy(() => import('./PearlViewer').then(module => ({ default: module.PearlViewer })))
 
-export function Overview({ plan, odo, edit, open, covered, showIntro, inspecting, enterInspection, exitInspection }) {
-  const { target, remaining, estimated, progress } = plan
+export function Overview({ car, plan, odo, edit, open, covered, showIntro, inspecting, enterInspection, exitInspection }) {
+  const { target, remaining, estimated, progress = 0 } = plan ?? {}
   const [intro, setIntro] = useState(
     () => showIntro && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
@@ -24,6 +25,7 @@ export function Overview({ plan, odo, edit, open, covered, showIntro, inspecting
       motion.removeEventListener('change', dismiss)
     }
   }, [intro])
+  useEffect(() => { if (!showIntro) setIntro(false) }, [showIntro])
   const skip = intro ? () => setIntro(false) : undefined
   return (
     <section
@@ -33,7 +35,10 @@ export function Overview({ plan, odo, edit, open, covered, showIntro, inspecting
       onFocusCapture={skip}
     >
       <div className="showroom">
-        <React.Suspense fallback={<div role="status" className="wg-loading">Preparing Pearl…</div>}>
+        {car === 'camry' ? <CamryViewer
+          intro={intro && !inspecting} inspecting={inspecting} covered={covered} odo={odo}
+          enterInspection={enterInspection} exitInspection={exitInspection} />
+          : <React.Suspense fallback={<div role="status" className="viewer-loading">Preparing Pearl…</div>}>
           <PearlViewer
             intro={intro && !inspecting}
             inspecting={inspecting}
@@ -42,19 +47,19 @@ export function Overview({ plan, odo, edit, open, covered, showIntro, inspecting
             covered={covered}
             renderDetails={(library) => <VehicleInfo odo={odo} library={library} />}
           />
-        </React.Suspense>
+        </React.Suspense>}
       </div>
       <div className="garage-summary">
         <button
           className="odometer"
           onClick={edit}
-          aria-label={'Update mileage, current odometer ' + fmt(odo.miles) + ' miles'}
+          aria-label={odo.miles == null ? 'Set mileage' : 'Update mileage, current odometer ' + fmt(odo.miles) + ' miles'}
         >
           <span aria-hidden="true" className="gauge">
             <Gauge size={23} />
           </span>
           <span className="summary-label">
-            <strong>{fmt(odo.miles)} mi</strong>
+            <strong>{odo.miles == null ? 'Set mileage' : fmt(odo.miles) + ' mi'}</strong>
             <small>Odometer</small>
           </span>
           <Pencil size={16} className="edit-mileage" />
@@ -64,10 +69,10 @@ export function Overview({ plan, odo, edit, open, covered, showIntro, inspecting
             <CalendarDays size={22} />
           </span>
           <span className="summary-label">
-            <strong>{remaining ? 'Next service' : 'Service due'}</strong>
-            <small>{remaining ? 'Est. ' + estimated : 'Mileage target reached'}</small>
+            <strong>{!plan || remaining ? 'Next service' : 'Service due'}</strong>
+            <small>{!plan ? 'Add a maintenance record' : !remaining ? 'Mileage target reached' : odo.annual ? 'Est. ' + estimated : estimated}</small>
           </span>
-          <span className="summary-reading">
+          {plan && <span className="summary-reading">
             <strong>{fmt(target)} mi</strong>
             <small>
               {remaining
@@ -76,7 +81,7 @@ export function Overview({ plan, odo, edit, open, covered, showIntro, inspecting
                   ? 'Due now'
                   : fmt(odo.miles - target) + ' mi over'}
             </small>
-          </span>
+          </span>}
           <ChevronRight size={20} className="summary-arrow" />
         </button>
       </div>
@@ -113,7 +118,8 @@ export function ServicePlan({ plan, odo, edit, openRecord }) {
         ]}
       />
       <p className="muted">
-        The mileage estimate assumes {fmt(odo.annual)} miles per year. The six-month check-in is a
+        {odo.annual ? 'The mileage estimate assumes ' + fmt(odo.annual) + ' miles per year.'
+          : 'Set annual mileage to estimate a service date.'} The six-month check-in is a
         separate reminder. No appointment has been booked.
       </p>
       <div className="actions">

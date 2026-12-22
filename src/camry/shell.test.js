@@ -90,7 +90,7 @@ test('TRD body clears both wheel envelopes at stock height and 22 mm drop', () =
       }
     }
   }
-  assert.ok(Math.abs(top - 1.415) < .003)
+  assert.ok(Math.abs(top - 1.430) < .0005, 'roof height ' + top)
   assert.ok(clearance[0] > .03)
   assert.ok(clearance[1] > .009)
 })
