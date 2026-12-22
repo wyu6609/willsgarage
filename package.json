@@ -1,9 +1,10 @@
 {
-  "name": "pearl-garage",
+  "name": "willsgarage",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "test": "node --test --test-concurrency=4 \"src/*.test.js\" \"src/drive/*.test.js\" \"src/model/*.test.js\" \"src/camry/*.test.js\"",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build --outDir docs",
     "preview": "vite preview --outDir docs --host 0.0.0.0"

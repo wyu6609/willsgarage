@@ -1,4 +1,4 @@
-name: Deploy Pearl Garage to GitHub Pages
+name: Deploy Will's Garage to GitHub Pages
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pearl-garage-pages
+  group: willsgarage-pages
   cancel-in-progress: false
 
 jobs:
@@ -25,6 +25,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - run: echo "$GITHUB_SHA" > docs/revision.txt
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

@@ -1,9 +1,13 @@
+// Both GitHub Pages projects share one origin. Isolate every test build
+// from the original garage, including mileage, service log and plates.
 const keys = {
-  odo: 'pearl-odo-v1',
-  custom: 'pearl-records-v1',
-  hybrid: 'pearl-hybrid-power-v1',
-  plate: 'pearl-plate-v1',
-  builds: 'pearl-builds-v1',
+  car: 'willsgarage-model-v1',
+  camry: 'willsgarage-camry-v1',
+  odo: 'willsgarage-pearl-odo-v1',
+  custom: 'willsgarage-pearl-records-v1',
+  hybrid: 'willsgarage-pearl-hybrid-power-v1',
+  plate: 'willsgarage-pearl-plate-v1',
+  builds: 'willsgarage-pearl-builds-v1',
 }
 
 export function read(key, fallback) {

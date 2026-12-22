@@ -1,0 +1,30 @@
+# Will's Garage improvement loop
+
+## Reusable prompt
+
+Work in the **willsgarage** checkout on a dedicated branch. Confirm the remote is `wyu6609/willsgarage` and that no other iteration is writing to it. Read the backlog and the most recent commit first. Set a one-hour deadline and reassess progress every 15 minutes. Do not extend the session on your own.
+
+Aim for a release-ready mobile and desktop 3D garage. Keep the RAV4's existing functionality intact. Focus on the 2022 Camry TRD's recognizable proportions, accurate assemblies, convincing materials, reversible installations, responsive controls and rendering cost. Research Toyota documentation, real product references and photos before changing geometry. Record where the model uses approximations. Delegate independent components with explicit ownership.
+
+1. Reproduce the most important remaining issue or define a measurable acceptance test. Choose one improvement with visible user value.
+2. Make the smallest coherent change. Test the changed behavior. Check stock, modified and reverse transitions. Keep service records and saved configurations separate.
+3. Exercise the actual browser at desktop and phone widths. Check light and dark finishes, touch targets, keyboard navigation, camera clearances and reduced motion as applicable. Record what was tested and any unverified assumptions.
+4. Run `npm test` and `npm run build -- --outDir ../work/release` before publishing. Measure geometry and build cost. Keep previous passing behavior and investigate regressions before continuing.
+5. Commit passing work to the feature branch. Publish only a verified revision to this repository's GitHub Pages through main. Confirm the deployed revision and required assets. Never push to the source garage.
+6. Update the backlog and select the next highest impact refinement without requiring another prompt. Avoid speculative churn. Stop at the deadline, on a blocker requiring user input or once acceptance criteria are satisfied. Give a report of shipped changes, evidence, measurements, limitations and remaining work.
+
+## Acceptance criteria
+
+- Both cars are accessible on phone and desktop. Each opens with its own saved configuration.
+- The Camry is an independent sedan with a V6, functional hinged panels, TRD trim and model-specific modifications. Do not attach SUV components to it.
+- A selected build and its visible parts agree in Park and Exploded View. Direct visits and returning from inspection work.
+- A failed check blocks publication. Keep the original project and browser data isolated.
+
+## Session backlog
+
+- [x] Reproduce the baseline. 600 existing tests passed. Vite production build passed.
+- [x] Separate GitHub Pages storage keys and add a CI test gate.
+- [ ] Integrate the Camry, model picker, garage controls and per-car persistence.
+- [ ] Verify mechanical alignment, modification swaps, assembly separation and realistic finishes.
+- [ ] Check responsive behavior and runtime cost. Document reproducible evidence and outstanding issues.
+- [ ] Publish the last passing build and confirm the live revision.

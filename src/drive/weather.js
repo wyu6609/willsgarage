@@ -11,7 +11,7 @@ const forecasts = [
 // Rotate the opening skies separately from the evolving forecast. Reloads
 // and very short trips should still get variety without a streak of rain.
 const openings = [0, 1, 2, 0, 3, 1, 0, 4, 1, 2]
-const storageKey = 'pearl-drive-sky-v1'
+const storageKey = 'willsgarage-pearl-drive-sky-v1'
 let nextOpening
 function openingSky() {
   if (nextOpening === undefined) {
