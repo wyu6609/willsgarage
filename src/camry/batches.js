@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 // The non-hinged, permanently fitted components share one translation while
 // parked. Merge their opaque surfaces by finish just once. The source meshes
 // stay available to picking and the independent exploded and service poses.
-const fixed = new Set(['body', 'aero', 'chassis', 'engine', 'cabin', 'lights'])
+const fixed = new Set(['body', 'aero', 'chassis', 'engine', 'cabin', 'lights', 'wiring', 'exhaust'])
 export function exteriorBatches(model) {
   const root = new Group()
   const buckets = new Map()

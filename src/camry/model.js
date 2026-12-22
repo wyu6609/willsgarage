@@ -6,6 +6,9 @@ import { addRear } from './rear.js'
 import { addWheels } from './wheels.js'
 import { addCabin } from './cabin.js'
 import { addPowertrain } from './powertrain.js'
+import { addExhaust } from './exhaust.js'
+import { addHarness } from './harness.js'
+import { addSuspension } from './suspension.js'
 import { wheelPhase } from './wheelService.js'
 import { family, stock } from './config.js'
 
@@ -84,6 +87,21 @@ export function installed(section, build) {
   if (section === 'coilovers') return build.lowered
   return !(section in stock) || build[section]
 }
+// A component may be useful in more than one inspection. Its parent,
+// installation state and physical animation stay independent of the filter.
+export function inSection(part, focus) {
+  const { family, engineCore, exhaustStep, damper } = part.userData
+  if (focus === 'engine') return !!engineCore
+  if (focus === 'bay') return family === 'engine' || family === 'wiring'
+  if (focus === 'all' || family === focus) return true
+  if (focus === 'suspension') return !!damper ||
+    /hub and knuckle|subframe|front control arm/.test(part.name)
+  if (focus === 'wiring') return /battery and terminal|fuse and relay|harness and fuel rails/.test(part.name)
+  if (focus === 'exhaust') return !!exhaustStep ||
+    /bank exhaust and converter|Cat-back midpipe|Rear exhaust Y-pipe|silencer supports/.test(part.name)
+  return false
+}
+
 export function createCamry() {
   const root = new T.Group()
   const m = finishes()
@@ -98,7 +116,8 @@ export function createCamry() {
     root.add(g)
     return g
   }
-  for (const add of [addShell, addNose, addRear, addWheels, addCabin, addPowertrain]) add({ group, m })
+  for (const add of [addShell, addNose, addRear, addWheels, addCabin, addPowertrain,
+    addSuspension, addHarness, addExhaust]) add({ group, m })
   for (const part of root.children) batch(part, materials, sources)
   sources.forEach(geo => geo.dispose())
   const lamps = [...materials].filter(mat => mat.userData.glow)
@@ -127,7 +146,7 @@ const arch = (t, a, b, c, d) => smooth(t, a, b) * (1 - smooth(t, c, d))
 // A single canonical timeline plays forwards to equip, backwards to undo.
 // Opposite variants leave the mounting face before the new piece approaches.
 export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges = {}, lights = 1,
-  install, selected = null } = {}) {
+  install, selected = null, isolate = false } = {}) {
   const { parts, m, lamps } = model
   const key = install?.key
   const wheelWork = key === 'bronze' || key === 'lowered'
@@ -154,7 +173,8 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
     const { section, family: category, offset, pivot, base, side, intakeStep = .5 } = part.userData
     const outgoing = key && replacements[section] === key
     const incoming = key && (section === key || (section === 'coilovers' && key === 'lowered'))
-    part.visible = (focus === 'all' || category === focus) && installed(section, build)
+    part.visible = inSection(part, focus) && installed(section, build) &&
+      (!isolate || !selected || selected === part.name)
     let gap = 0
     if (outgoing || incoming) {
       const step = key === 'coldAir' ? (.5 - intakeStep) * .14 : 0
@@ -170,7 +190,7 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
         const at = hardware ? .115 : part.userData.exhaustStep === 'insert' ? .27 : .195
         gap = smooth(time, at + (side > 0 ? .05 : 0), hardware ? .32 : .485)
       }
-      part.visible = (focus === 'all' || category === focus) &&
+      part.visible = inSection(part, focus) &&
         (solo ? t > 0 : gap < 1)
     }
     if (model.tool && wheelWork && part.userData.lugs && progress > .075 && progress < .925)
@@ -186,8 +206,9 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
       part.position.x -= .76 * fascia
       part.position.y -= .048 * fascia
     }
-    if (category !== 'wheels') part.position.y -= drop * .022
-    part.position.y += lift * (category === 'wheels' ? .04 : .085)
+    const unsprung = category === 'wheels' || (category === 'suspension' && !part.userData.frameMounted)
+    if (!unsprung) part.position.y -= drop * .022
+    part.position.y += lift * (unsprung ? .04 : .085)
     part.position.y += .4 * rearLift
     if (key === 'lowered' && (section === 'wheels' || section === 'bronze')) {
       part.position.z += side * .85 * arch(t, .16, .35, .65, .84)
@@ -246,6 +267,5 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
     part.position.x += offset[0] * explosion
     part.position.y += offset[1] * explosion
     part.position.z += offset[2] * explosion
-    if (selected === part.name) part.position.y += .04
   }
 }

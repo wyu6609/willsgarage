@@ -31,6 +31,7 @@ function tools({ group, m }) {
   function part(name, section, offset, step) {
     parent = group(name, section, offset)
     if (step != null) parent.userData.intakeStep = step
+    return parent
   }
   function add(mat, g, x = 0, y = 0, z = 0) {
     if (mat.rgb) {
@@ -69,23 +70,212 @@ function tools({ group, m }) {
   return { part, add, box, bar, pipe, vertical, flange, m: finishes(m) }
 }
 
-function engine({ part, m, box, bar, pipe, vertical }) {
-  part('2GR-FKS V6 crankcase and oil pan', 'engine', [0, 0.12, -0.42])
-  box(m.cast, -1462, 418, -159, 292, 252, 405, 22)
+// 2GR-FKS geometry. X/Y form the crank plane, Z runs from the chain
+// drive to the gearbox. Published bore/stroke 94 x 83 mm, 105.5 mm pitch
+// and 36.6 mm bank stagger. Rod length, deck and ports are illustrative.
+// https://techinfo.toyota.com/t3Portal/document/om-s/OM06167U/pdf/OM06167U.pdf#page=385
+// https://www.australiancar.reviews/2gr-fks-toyota-engine/
+const cx = -1462, cy = 391, cz = -159
+const pitch = 105.5, stagger = 36.6, bankAngle = Math.PI / 6
+const stations = [-1, 0, 1]
+const boreZ = (s, i) => cz + pitch * i - s * stagger / 2
+const along = (s, h, z, dx = 0) => [
+  cx + s * (h / 2 + dx * Math.cos(bankAngle)), cy + h * Math.cos(bankAngle) - dx / 2, z,
+]
+
+function rotatingAssembly({ m, part, bar, add }) {
+  const crankPins = []
+  part('2GR-FKS four-journal crankshaft', 'engine', [0, -.21, -.42])
+  for (const i of [-1.5, -0.5, 0.5, 1.5]) {
+    const z = cz + i * pitch
+    bar(m.steel, [cx, cy, z - 13], [cx, cy, z + 13], 30.5)
+  }
+  bar(m.steel, [cx, cy, -410], [cx, cy, -330], 18)
+  bar(m.cast, [cx, cy, -4], [cx, cy, 41], 44, 14)
+  for (const i of stations) {
+    for (const s of sides) {
+      const n = 2 * (i + 1) + (s > 0 ? 1 : 2)
+      const phase = (n - 1) * Math.PI * 2 / 3
+      const angle = s * bankAngle + phase
+      const z = boreZ(s, i)
+      const x = cx + 41.5 * Math.sin(angle), y = cy + 41.5 * Math.cos(angle)
+      crankPins.push({ x, y, z, phase, s, n, i })
+      bar(m.steel, [x, y, z - 14], [x, y, z + 14], 26.5, 12)
+      bar(m.gunmetal, [cx, cy, z - s * 18], [x, y, z - s * 18], 28, 8)
+      if (n !== 3) {
+        const weight = new T.CylinderGeometry(68, 68, 11, 8, 1, false, Math.PI - .79, 1.58)
+        add(m.cast, weight.rotateX(-half).rotateZ(-angle), cx, cy, z - s * 18)
+      }
+      bar(m.cast, [x, y, z + s * 13], [cx, cy, z + s * 18], 18, 8)
+    }
+  }
+  for (const { x, y, z, phase, s, n, i } of crankPins) {
+    const pin = [x, y, z]
+    // Solve the wrist-pin location from the throw projected onto the
+    // cylinder axis. The rod length stays constant even off dead centre.
+    const h = 41.5 * Math.cos(phase) + Math.sqrt(139 ** 2 - (41.5 * Math.sin(phase)) ** 2)
+    const wrist = along(s, h, z)
+    part('Cylinder ' + n + ' connecting rod', 'engine', [s * .178, .313, -.42 + i * .05])
+    bar(m.gunmetal, pin, wrist, 15, 6, 11)
+    bar(m.cast, [x, y, z - 10], [x, y, z + 10], 34, 10)
+    bar(m.gunmetal, [x, y, z - 11], [x, y, z + 11], 26.5, 10)
+    bar(m.cast, along(s, h, z - 17), along(s, h, z + 17), 17, 10)
+    part('Cylinder ' + n + ' piston and rings', 'engine', [s * .225, .455, -.42 + i * .05])
+    const profile = [[0, -26], [46.96, -26], [46.96, 21], [43, 23], [32, 23], [25, 19], [0, 19]]
+    const piston = new T.LatheGeometry(profile.map(p => new T.Vector2(...p)), 16)
+    add(m.steel, piston.rotateZ(-s * bankAngle), ...wrist)
+    for (const step of [5, 11, 17]) {
+      const band = new T.CylinderGeometry(47, 47, 2, 16, 1, true)
+      add(m.gunmetal, band.rotateZ(-s * bankAngle), ...along(s, h + step, z))
+    }
+    bar(m.gunmetal, along(s, h, z - 45), along(s, h, z + 45), 10, 8)
+  }
+}
+
+function crankcase({ m, part, add, box, bar }) {
+  part('2GR-FKS V6 cylinder block', 'engine', [0, .026, -.42])
+  for (const z of [-345, 27]) box(m.cast, cx, 390, z, 182, 162, 12)
+  for (const s of sides) {
+    box(m.cast, cx + s * 91, 389, cz, 18, 156, 390)
+    // Open bores extend through each deck rather than using painted circles.
+    const edge = new T.Shape()
+    edge.moveTo(-61, -173).lineTo(61, -173).lineTo(61, 173).lineTo(-61, 173).closePath()
+    for (const i of stations) {
+      const hole = new T.Path()
+      hole.absarc(0, -pitch * i, 47, 0, Math.PI * 2, true)
+      edge.holes.push(hole)
+    }
+    const base = boreZ(s, 0)
+    const deck = new T.ExtrudeGeometry(edge, { depth: 106, bevelEnabled: false, curveSegments: 8 })
+    add(m.cast, deck.rotateX(-half).rotateZ(-s * bankAngle), ...along(s, 99, base))
+    for (const i of stations) {
+      const z = boreZ(s, i)
+      const ring = new T.RingGeometry(47, 50, 16)
+      add(m.gunmetal, ring.rotateX(-half).rotateZ(-s * bankAngle), ...along(s, 205.3, z))
+      for (const dir of sides) bar(m.steel,
+        along(s, 99, z + dir * 40, 58), along(s, 203, z + dir * 40, 58), 8, 6)
+    }
+  }
+  part('Lower oil pan and sump flange', 'engine', [0, -.31, -.42])
   box(m.coating, -1470, 266, -158, 262, 67, 374, 18)
   box(m.cast, -1470, 303, -158, 286, 13, 401, 4)
   for (let z = -310; z <= 0; z += 62) box(m.cast, -1470, 251, z, 252, 53, 7)
-  for (const s of sides) {
-    const head = s === 1 ? 'Rear' : 'Front'
-    part(head + ' cylinder head and coil packs', 'engine', [s * 0.245, 0.52, -0.47])
-    box(m.cast, -1462 + s * 89, 547, -159, 170, 179, 399, 10, -s * Math.PI / 6)
-    box(m.black, -1462 + s * 139, 630, -159, 166, 37, 399, 6, -s * Math.PI / 6)
-    const x = -1462 + s * 145
-    for (const z of [-284, -159, -34]) {
-      box(m.coating, x, 655, z, 77, 34, 51, 5, -s * Math.PI / 6)
-      vertical(m.steel, x, 673, z, 6, 8, 6)
-      pipe(m.rubber, [[x, 669, z], [x + 28, 658, z], [x + 58, 616, z + 18]], 6)
+}
+
+
+function valveTrain({ m, part, add, bar, box }, s) {
+  const label = s > 0 ? 'Rear bank 1' : 'Front bank 2'
+  const center = boreZ(s, 0)
+  const tilt = -s * bankAngle
+  part(label + ' cylinder head', 'engine', [s * .278, .525, -.42])
+  box(m.cast, ...along(s, 227, center), 154, 44, 348, 6, tilt)
+  box(m.gunmetal, ...along(s, 206, center), 150, 2, 346, 0, tilt)
+  for (const i of stations) {
+    const z = boreZ(s, i)
+    bar(m.gunmetal, along(s, 204, z), along(s, 206, z), 45, 14)
+    for (const side of sides) bar(m.gunmetal, along(s, 229, z, 68 * side), along(s, 229, z, 81 * side), 20, 9)
+  }
+  for (const d of sides) {
+    const name = label + (d < 0 ? ' intake' : ' exhaust')
+    part(name + ' valves and springs', 'engine', [s * (.336 + d * .046), .634 - d * .026, -.42])
+    for (const i of stations) for (const side of sides) {
+      const z = boreZ(s, i) + side * 19
+      const stem = h => along(s, h, z, d * (19 + (h - 205) * .28))
+      bar(m.steel, stem(204), stem(210), d < 0 ? 16 : 14, 9, 8)
+      bar(m.cast, stem(208), stem(266), 3.5, 6)
+      // Compact concentric ribs keep the two dozen return springs light.
+      for (const h of [235, 241, 247, 253, 259]) {
+        const spring = new T.CylinderGeometry(10, 10, 3, 7, 1, true)
+        add(m.gunmetal, spring.rotateZ(-s * (bankAngle + d * .27)), ...stem(h))
+      }
+      bar(m.steel, stem(261), stem(265), 11, 8)
     }
+    part(name + (d < 0 ? ' camshaft VVT-iW' : ' camshaft VVT-i'), 'engine',
+      [s * (.401 + d * .05), .779 - d * .029, -.42])
+    const cam = z => along(s, 280, z, d * 39)
+    bar(m.steel, cam(-360), cam(20), 11, 10)
+    bar(m.gunmetal, cam(-361), cam(-334), 33, 14)
+    bar(m.steel, cam(-366), cam(-360), 27, 14)
+    bar(m.cast, cam(-369), cam(-365), 9, 6)
+    for (const i of stations) for (const side of sides) {
+      const z = boreZ(s, i) + side * 19
+      const dx = d * 39 + 4 * Math.sin(i * 2.094)
+      const h = 280 + 4 * Math.cos(i * 2.094)
+      bar(m.gunmetal, along(s, h, z - 7, dx), along(s, h, z + 7, dx), 15, 9)
+    }
+  }
+  part(label + ' valve cover', 'engine', [s * .49, .934, -.42])
+  box(m.trim, ...along(s, 305, center), 163, 16, 354, 6, tilt)
+  for (const d of sides) box(m.coating, ...along(s, 276, center, 77 * d), 9, 57, 352, 0, tilt)
+  part(label + ' ignition coils and plugs', 'engine', [s * .561, 1.096, -.42])
+  for (const i of stations) {
+    const z = boreZ(s, i)
+    bar(m.steel, along(s, 206, z), along(s, 241, z), 8, 6)
+    bar(m.rubber, along(s, 240, z), along(s, 315, z), 12, 8)
+    box(m.coating, ...along(s, 325, z), 55, 24, 42, 0, tilt)
+    bar(m.steel, along(s, 337, z), along(s, 342, z), 6, 6)
+  }
+}
+
+function manifold({ part, m, box, bar, pipe }) {
+  part('D-4S induction plenum', 'engine', [0, .954, -.42])
+  box(m.black, -1449, 663, -159, 115, 76, 366, 23)
+  pipe(m.resin, [[-1447, 670, -49], [-1374, 698, -28], [-1287, 703, -21], [-1240, 703, 19]], 38, 12)
+  for (const s of sides) {
+    part((s > 0 ? 'Rear' : 'Front') + ' intake runners', 'engine', [s * .127, .815, -.42])
+    for (const i of stations) {
+      const z = boreZ(s, i)
+      pipe(m.gloss, [[cx + 12, 661, z], [cx + 38 * s, 640, z], [cx + 27 * s, 617, z],
+        along(s, 229, z, -77)], 19, 9, 9)
+      bar(m.trim, along(s, 229, z, -85), along(s, 229, z, -76), 24, 10)
+    }
+  }
+  part('Electronic throttle body and actuator', 'engine', [.228, 1.031, -.093])
+  bar(m.cast, [-1240, 703, 14], [-1240, 703, 111], 54, 18)
+  for (const z of [47, 91]) bar(m.steel, [-1240, 703, z], [-1240, 703, z + 7], 61, 18)
+  box(m.cast, -1289, 682, 69, 52, 64, 65, 7)
+  bar(m.gunmetal, [-1240, 703, 110], [-1240, 703, 112], 43, 18)
+  bar(m.hot, [-1240, 703, 112], [-1240, 703, 113], 39, 18)
+  bar(m.steel, [-1281, 703, 114], [-1199, 703, 114], 3, 6)
+}
+
+function timing({ part, m, bar, add }) {
+  // One crank-to-intake chain, with an intake-to-exhaust loop on each bank.
+  part('Primary and secondary timing chains', 'engine', [0, .225, -.726])
+  function loop(points) {
+    const path = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)), true)
+    add(m.gunmetal, new T.TubeGeometry(path, 42, 5.2, 5, true))
+  }
+  const arc = (center, r, angle) =>
+    [center[0] + r * Math.cos(angle), center[1] + r * Math.sin(angle), center[2]]
+  const primary = []
+  for (const s of sides) {
+    const center = along(s, 280, -376, -39)
+    bar(m.steel, center, along(s, 280, -360, -39), 31, 14)
+    for (const a of [0, .9, 1.9, 2.8]) {
+      const phi = s < 0 ? Math.PI + .68 - a : 2.12 - a
+      primary.push(arc(center, 34, phi))
+    }
+    const inner = along(s, 280, -349, -39), outer = along(s, 280, -349, 39)
+    const halfLoop = (origin, start) => [0, .78, 1.57, 2.36, Math.PI]
+      .map(a => arc(origin, 35, -s * bankAngle + start + s * a))
+    loop([...halfLoop(inner, half), ...halfLoop(outer, -half)])
+  }
+  bar(m.steel, [cx, cy, -384], [cx, cy, -366], 17, 12)
+  for (const angle of [0, -.78, -1.57, -2.36, -Math.PI]) primary.push(arc([cx, cy, -376], 19, angle))
+  loop(primary)
+}
+
+function engine(kit) {
+  const { part, m, box, bar, pipe } = kit
+  crankcase(kit)
+  rotatingAssembly(kit)
+  timing(kit)
+  manifold(kit)
+  for (const s of sides) {
+    valveTrain(kit, s)
+    const head = s === 1 ? 'Rear' : 'Front'
+    const x = -1462 + s * 145
     part(head + ' bank exhaust and converter', 'engine', [s * 0.42, 0.09, -0.76])
     for (const z of [-285, -160, -35]) {
       pipe(m.hot, [[x, 588, z], [x + 65 * s, 566, z], [x + 79 * s, 491, -158]], 21)
@@ -95,14 +285,6 @@ function engine({ part, m, box, bar, pipe, vertical }) {
     const out = -1462 + 216 * s
     pipe(m.hot, [[out, 344, -158], [out, 245, -158], [out + 48, 182, -117], [-1034, 184, 0]], 24)
   }
-  part('D-4S induction plenum', 'engine', [0.33, 0.96, -0.46])
-  box(m.black, -1363, 667, -127, 201, 84, 402, 30)
-  for (let z = -302; z <= 0; z += 58) {
-    pipe(m.gloss, [[-1497, 682, z], [-1359, 707, z], [-1240, 706, z], [-1222, 655, z]], 24)
-  }
-  bar(m.cast, [-1240, 703, 14], [-1240, 703, 111], 54, 18)
-  for (const z of [47, 91]) bar(m.steel, [-1240, 703, z], [-1240, 703, z + 7], 61, 18)
-  box(m.cast, -1289, 682, 69, 52, 64, 65, 7)
   part('Direct Shift eight-speed transaxle', 'engine', [0, 0.08, 0.535])
   bar(m.cast, [-1468, 415, 44], [-1468, 415, 373], 149, 20, 95)
   box(m.cast, -1423, 405, 264, 242, 178, 261, 24)
@@ -466,7 +648,7 @@ function chassis({ part, box, bar, pipe, vertical, m }) {
     for (let z = 184; z < 740; z += 97) box(m.black, 12, 193, s * z, 1834, 13, 19)
     for (const ax of [-782, 0, 782]) vertical(m.metal, ax, 188, 679 * s, 10, 13, 6)
   }
-  box(m.trim, -1496, 149, 0, 961, 10, 1098, 4)
+  box(m.trim, -1539, 149, 0, 875, 10, 1098, 4)
   for (const s of sides) {
     box(m.trim, -1496, 183, 576 * s, 965, 79, 68, 14)
     box(m.trim, 900, 212, s * 474, 256, 57, 282, 6)
@@ -492,21 +674,13 @@ function chassis({ part, box, bar, pipe, vertical, m }) {
   for (const s of sides) box(m.black, -1408, 269, 397 * s, 648, 72, 77, 18)
   pipe(m.trim, [[-1404, 284, -618], [-1183, 300, -490], [-1174, 309, 0],
     [-1183, 300, 490], [-1404, 284, 618]], 13)
-  part('Rear subframe and stabilizer', 'chassis', [0.39, -0.506, 0])
+  part('Rear subframe', 'chassis', [0.39, -0.506, 0])
   for (const x of [1214, 1594]) box(m.black, x, 340, 0, 58, 84, 695, 16)
   for (const s of sides) box(m.black, 1406, 335, 324 * s, 456, 100, 83, 19)
-  pipe(m.trim, [[1390, 399, -624], [1576, 388, -370], [1585, 393, 0],
-    [1576, 388, 370], [1390, 399, 624]], 11)
   for (const s of sides) {
     const side = s > 0 ? 'Left' : 'Right'
     part(side + ' front control arm', 'chassis', [-0.14, -0.541, s * 0.804])
     partArm(-1412.5, s, -1510, -1180, 408)
-    part(side + ' rear links and spring seat', 'chassis', [0.171, -0.53, s * 0.804])
-    partArm(1412.5, s, 1185, 1574, 327)
-    bar(m.trim, [1412.5, 219, s * 330], [1412.5, 219, s * 686], 25)
-    vertical(m.coating, 1412.5, 239, s * 500, 79, 22, 18)
-    bar(m.trim, [1460, 357, s * 337], [1412.5, 396, s * 688], 17)
-    bar(m.trim, [1218, 288, s * 362], [1401, 296, s * 683], 13)
   }
   function partArm(ax, s, front, back, z) {
     for (const x of [front, back]) {
@@ -537,9 +711,13 @@ function exhaust({ part, bar, pipe, m }) {
 
 export function addPowertrain(k) {
   const kit = tools(k)
-  engine(kit)
-  cover(kit)
-  induction(kit)
+  const core = { ...kit, part(name, section, offset, step) {
+    const g = kit.part(name, section, offset, step)
+    if (section !== 'chassis' && !name.includes('exhaust and converter')) g.userData.engineCore = true
+  } }
+  engine(core)
+  cover(core)
+  induction(core)
   bay(kit)
   liners(kit)
   chassis(kit)

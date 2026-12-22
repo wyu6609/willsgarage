@@ -4,7 +4,55 @@ December 21, 2026 · One-hour iteration · [Live showroom](https://wyu6609.githu
 
 The garage now supports a second vehicle. A new visitor sees a Wind Chill Pearl Camry with the lighting and rear treatment from the supplied examples. **Blackout** shows the dark alternative. Select **Factory** for the stock TRD comparison. The owner can mix parts, save a build, inspect its assemblies and return to Pearl without mixing the two configurations.
 
-## Scope and delivery
+## Reference follow-up | current release
+
+The owner supplied five additional body views and ten parts diagrams after the timed session. This separate pass updates the surfaces and the inspection model. The drawings illustrate several configurations. The Factory build keeps the 3.5 L V6 and dual outlets, with a quad system available separately. Part groups are selectable units in the visualization. They do not represent individual orderable Toyota parts.
+
+**Exterior.** The hood has deeper stamped lines, the grille a more pronounced V and bright upper edge, and the side panels a revised shoulder, window profile and recessed pulls. The trunk edge, rear ducts and slimmer pedestal wing follow the rear three-quarter reference. **Silver** pairs Titanium paint with stock equipment and a black roof as a visual comparison. It is a custom finish.
+
+**Inspection.** Scroll the section strip to explore 12 views including Overview. Choose an assembly on the model or from the list. A dashed red guide connects the displaced assembly to its installed center at the current ride height. The guide shows displacement only. **Isolate** frames the original finish of a single assembly. **Show all** restores the section. The filter counts below overlap.
+
+| View | Installed groups | Detail added or refined |
+| --- | ---: | --- |
+| V6 | 40 stock, 42 with intake kit | Six piston and ring sets, connecting rods, crank, two banks, four camshafts, valvetrain, timing hardware and intake routing |
+| Suspension | 33 | Rear carriers, separate springs and dampers, control arms, bushings, fasteners and stabilizer links |
+| Wiring | 12 | Engine bay and cowl routes, lamp branches, clips, front sensors and bumper harness that travels with the fascia |
+| Exhaust | 25 dual, 26 quad | Oxygen sensors, pipe joints, seals, heat shields, hangers, mufflers and interchangeable outlets |
+| Engine bay | 61 stock | Wider view showing the engine alongside its wiring and surrounding hardware |
+
+### Follow-up measurements
+
+**674 tests passed** with zero failures or skips in 26.01 s on Windows, Node 22.23.5. Vite completed in 17.75 s. The tests cover assembly membership and isolation, piston and rod alignment, spring seating, harness endpoints, moving mounts, exhaust clearances and installed guide positions at both ride heights. Browser checks included desktop and portrait and landscape phone layouts, section changes, the assembly picker, guides and isolation.
+
+| Preset | Assembly groups | Triangles | Detailed meshes | Parked meshes | Visible geometry MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Factory | 200 | 271,500 | 480 | 184 | 9.47 |
+| Show | 204 | 276,070 | 475 | 179 | 9.60 |
+| Street | 204 | 273,908 | 492 | 196 | 9.58 |
+| Track | 206 | 278,528 | 492 | 196 | 9.68 |
+| Blackout | 210 | 280,378 | 491 | 195 | 9.71 |
+| Silver | 200 | 271,500 | 480 | 184 | 9.47 |
+
+Show gains 69 selectable groups over the first-hour version. Visible geometry grows from 7.99 to 9.60 MB and parked meshes from 158 to 179. Batching reduces visible mesh count by 62.3% versus the unbatched current Show model. The final benchmark recorded 574.7 ms for the first CPU build and 357.7 ms median across seven warm builds. These measurements exclude browser rendering and GPU work. Physical phone frame rates remain unmeasured.
+
+| Current delivery | Raw kB | Gzip kB |
+| --- | ---: | ---: |
+| Entry JS | 312.82 | 98.25 |
+| Entry CSS | 39.38 | 9.79 |
+| Camry scene | 134.94 | 57.09 |
+| Workshop tools | 13.20 | 5.25 |
+| Three.js | 544.01 | 138.38 |
+| Deferred RAV4 scene | 790.06 | 340.00 |
+
+The two largest JS chunks still trigger Vite's 500 kB warning. The Camry scene increased by 9.62 kB compressed. Model cost and delivery size are separate measurements.
+
+### Additional references
+
+- [Toyota photo gallery](https://pressroom.toyota.com/album/2022-toyota-camry/) and [2022 brochure](https://www.toyota.com/content/dam/toyota/brochures/pdf/2022/camry_ebrochure.pdf) informed the TRD silhouette and factory specification.
+- [2GR-FKS overview](https://www.australiancar.reviews/2gr-fks-toyota-engine/) and [wiring and clamp catalog](https://www.toyotapartsdeal.com/parts-list/2022-toyota-camry-nap/electrical/wiring_clamp.html) informed engine layout and loom routing.
+- [Rear suspension catalog](https://parts.olathetoyota.com/v/2022/toyota/camry/suspension--rear-suspension?assembly=2), [repair illustration](https://estimate.mymitchell.com/t3Portal/document/rm/RM3390U/xhtml/RM1000000014ZZ9.html) and [TRD exhaust diagram](https://parts.olathetoyota.com/v-2022-toyota-camry--trd--3-5l-v6-gas/exhaust--exhaust-components) informed the underbody assemblies.
+
+## First-hour scope and delivery
 
 The final one-hour stop instruction determined the time box. Work started around 8:38 p.m. Eastern. The improvement checklist and reusable prompt are in [MVP.md](MVP.md). No continuing schedule is required to use this release.
 
@@ -18,7 +66,7 @@ The final one-hour stop instruction determined the time box. Work started around
 
 Development commits are on [mvp/camry-trd](https://github.com/wyu6609/willsgarage/tree/mvp/camry-trd). Passing revisions advance main by fast-forward. The Pages workflow installs locked dependencies, runs tests, builds from source and writes the deployed commit to [revision.txt](https://wyu6609.github.io/willsgarage/revision.txt). A documentation-only commit can change the deployed SHA without changing the model.
 
-## What changed
+## First-hour features
 
 - **Vehicle separation.** Each car has its own renderer, animation state and build data. Accessible links include the car ID. The RAV4 keeps its existing drive, crash, vehicle record and service features. Those modes are currently exclusive to Pearl.
 - **Showroom.** Body surfaces carry clearcoat, smoked glass and studio reflections. All four doors, hood and trunk pivot. The inner rear lamps and wing or lip follow the decklid. The upper glass spoiler remains on the body. Orbit, preset cameras, lights, zoom, spin, cabin and inspection share the same model.
@@ -36,7 +84,7 @@ Development commits are on [mvp/camry-trd](https://github.com/wyu6609/willsgarag
 | Quad exhaust, overrun burbles, cold air intake | Rear flange hardware releases before the mufflers move down and out. The diffuser insert changes with the tips. The intake follows a separate hood-open removal and fitting path. Burbles change the sound preview. |
 | Duckbill spoiler, rear window spoiler, front canards, rear spats, rain guards, tint | A painted lip replaces the pedestal wing. The gloss glass spoiler is independent. Other pieces approach their own mounting surfaces. Visors follow door motion and tint interpolates glass opacity. |
 
-## Measurements
+## First-hour measurements
 
 Local Windows run with Node 22.23.5. CI uses Node 24. Reproduce with `npm ci`, `npm test`, `npm run benchmark` and `npm run build -- --outDir ../work/release`. Tests and the release build ran concurrently. Wall times vary with load.
 

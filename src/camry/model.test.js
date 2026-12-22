@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { createCamry, installed, poseCamry, replacements } from './model.js'
+import { createCamry, installed, inSection, poseCamry, replacements } from './model.js'
 import { modIds, stock, presets, showBuild, sections } from './config.js'
+import { createGuide } from './guide.js'
 import { createFrame } from './framing.js'
 import { transition } from './motion.js'
 
@@ -35,8 +36,8 @@ test('presets and custom builds only expose installed components during inspecti
       poseCamry(model, build, { focus, explosion: 1 })
       assert.ok(model.parts.some(p => p.visible))
       for (const p of model.parts) {
-        const { family, section } = p.userData
-        assert.equal(p.visible, installed(section, build) && (focus === 'all' || focus === family), p.name)
+        const { section } = p.userData
+        assert.equal(p.visible, installed(section, build) && inSection(p, focus), p.name)
       }
     }
     poseCamry(model, build)
@@ -102,6 +103,53 @@ test('hinged parts, lighting, ride height and intake all reset deterministically
   assert.equal(part('wheels').position.y, 0)
   for (const p of model.parts.filter(p => p.visible && p.userData.section === 'body'))
     assert.ok(Math.abs(p.position.y - p.userData.base.y + .022) < 1e-8, p.name)
+})
+
+test('inspection inventories follow actual hardware and isolation restores the whole section', () => {
+  for (const build of [stock, showBuild, { ...showBuild, coldAir: true }]) {
+    for (const [focus, size] of Object.entries({
+      engine: build.coldAir ? 42 : 40, suspension: 33, exhaust: build.quad ? 26 : 25, wiring: 12,
+    })) {
+      poseCamry(model, build, { focus, explosion: 1 })
+      const names = model.parts.filter(p => p.visible).map(p => p.name)
+      assert.equal(names.length, size)
+      if (focus === 'engine') assert.equal(names.filter(name => name.endsWith('piston and rings')).length, 6)
+      if (focus === 'wiring') assert.ok(names.includes('Bumper loom and retaining clips'))
+      if (focus === 'exhaust') assert.equal(names.filter(n => n.includes('oxygen sensor')).length, 2)
+      if (focus === 'suspension') assert.ok(names.includes('Right rear trailing arm'))
+      const selected = names.at(-1)
+      poseCamry(model, build, { focus, selected, isolate: true, explosion: 1 })
+      assert.deepEqual(model.parts.filter(p => p.visible).map(p => p.name), [selected])
+      poseCamry(model, build, { focus, selected })
+      assert.deepEqual(model.parts.filter(p => p.visible).map(p => p.name), names)
+    }
+  }
+})
+
+test('guides connect the current part to its assembled pose at either ride height', t => {
+  const guide = createGuide()
+  t.after(() => guide.dispose())
+  for (const build of [stock, showBuild]) {
+    poseCamry(model, build)
+    const centers = model.parts.map(p => {
+      p.updateMatrix()
+      return p.userData.bounds.getCenter(new T.Vector3()).applyMatrix4(p.matrix)
+    })
+    for (const explosion of [.27, .79, 1]) {
+      poseCamry(model, build, { explosion })
+      for (const [i, p] of model.parts.entries()) {
+        guide.update(p, explosion, .01)
+        assert.equal(guide.root.visible, p.visible)
+        if (!p.visible) continue
+        const [line, dot] = guide.root.children
+        assert.ok(dot.position.distanceTo(centers[i]) < 1e-6, p.name)
+        const tip = new T.Vector3().fromBufferAttribute(line.geometry.attributes.position, 1)
+        assert.ok(tip.distanceTo(p.userData.bounds.getCenter(new T.Vector3()).applyMatrix4(p.matrix)) < 1e-6)
+      }
+    }
+  }
+  guide.update(model.parts[0], 0, .01)
+  assert.equal(guide.root.visible, false)
 })
 
 test('part framing keeps all visible bounds in view on phones, split panels and wide screens', () => {

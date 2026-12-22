@@ -3,10 +3,11 @@ import { studioMap, studioGrid, groundShadow } from '../studio.js'
 import { exteriorBatches } from './batches.js'
 import { createWheelService } from './wheelService.js'
 import { createLift } from './lift.js'
-import { createCamry, poseCamry, smooth } from './model.js'
+import { createCamry, inSection, installed, poseCamry, smooth } from './model.js'
 import { mods } from './config.js'
 import { revDuration, revRpm } from './audio.js'
 import { camryDriverEye, camryDriverTarget, updateTach } from './cabin.js'
+import { createGuide } from './guide.js'
 import { createFrame } from './framing.js'
 import { approach, limit, nearerAngle, transition, views, serviceLabel } from './motion.js'
 
@@ -41,6 +42,9 @@ export function mountCamry(canvas, initial, events) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const advance = transition(initial.build)
   const frameCar = createFrame()
+  const guide = createGuide()
+  scene.add(guide.root)
+  let highlighted = null
   const center = new T.Vector3(), detail = new T.Vector3()
   const target = new T.Vector3(), eye = new T.Vector3(...camryDriverEye)
   const cabinTarget = new T.Vector3(...camryDriverTarget)
@@ -51,7 +55,11 @@ export function mountCamry(canvas, initial, events) {
   let [angle, elevation] = views[state.inspecting ? 'inspection' : 'front']
   let wantAngle = angle, wantElevation = elevation, zoom = 1, wantZoom = 1
   let amount = 0, lights = +state.lights, radius = 0
-  let revStart = null
+  let revStart = null, listFor = null
+  const angles = {
+    engine: [-1.25, .31], suspension: [2.04, .45], exhaust: [1.91, .69],
+    wiring: [.69, 1.12], bay: [.54, .84], wheels: [.69, .29],
+  }
   let manual = false, skipRequested = false, label = ''
   let working = '', dragged = false, selection = '', highlights = []
   const wake = () => {
@@ -73,14 +81,14 @@ export function mountCamry(canvas, initial, events) {
     }
     highlights = []
     selection = name
-    const part = model.parts.find(p => p.name === name)
-    if (part) for (const mesh of part.children) {
+    highlighted = name ? model.parts.find(p => p.name === name) : null
+    if (highlighted) for (const mesh of highlighted.children) {
       highlights.push([mesh, mesh.material])
       mesh.material = mesh.material.clone()
       if (mesh.material.emissive) {
         mesh.material.emissive.set(0xd81223)
         mesh.material.emissiveIntensity = .52
-      }
+      } else if (mesh.material.color) mesh.material.color.set(0xe40920)
     }
   }
   function size() {
@@ -131,9 +139,14 @@ export function mountCamry(canvas, initial, events) {
       hinges[name] = approach(hinges[name] || 0, end, step * (motion.matches ? 1 : .78))
       if (hinges[name] !== end) moving = true
     }
-    highlight(selected)
+    if (inspecting && (listFor?.focus !== focus || listFor.build !== build)) {
+      const parts = model.parts.filter(p => inSection(p, focus) && installed(p.userData.section, build))
+      events.catalog(parts.map(p => p.name).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })))
+      listFor = { focus, build }
+    }
+    highlight(state.isolate ? '' : selected)
     poseCamry(model, current, { explosion: amount, focus: inspecting ? focus : 'all',
-      hinges, lights, install: active, selected })
+      hinges, lights, install: active, selected, isolate: inspecting && state.isolate })
     batches.update(!inspecting && !active && !amount && !selected, current.lowered)
     if (revStart !== null && !selected) {
       const seconds = (now - revStart) / 1000
@@ -143,7 +156,7 @@ export function mountCamry(canvas, initial, events) {
     }
     grid.material.uniforms.strength.value = .62 * (1 - amount)
     grid.visible = !cabin && amount < 1
-    shadow.visible = !cabin && (!inspecting || focus === 'all')
+    shadow.visible = !cabin && (!inspecting || (focus === 'all' && !state.isolate))
     shadow.material.opacity = (1 - amount) * (task === 'quad' ? .53 : 1)
     if (cabin) {
       camera.fov = (camera.aspect < 1 ? 90 : 74) / zoom
@@ -156,7 +169,7 @@ export function mountCamry(canvas, initial, events) {
       camera.lookAt(target.add(camera.position))
     } else {
       camera.fov = inspecting ? 19 : 16.5
-      const margin = camera.aspect < 1 ? 1.065 : inspecting ? 1.085 : 1.13
+      const margin = state.isolate ? 1.32 : camera.aspect < 1 ? 1.065 : inspecting ? 1.085 : 1.13
       let fit = frameCar(model, center, angle, elevation, camera, margin)
       const closeup = !manual && active && mods[task].detailView
       if (closeup) {
@@ -175,6 +188,8 @@ export function mountCamry(canvas, initial, events) {
       camera.lookAt(target)
     }
     camera.updateProjectionMatrix()
+    guide.update(inspecting ? highlighted : null, amount,
+      2 * radius * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, canvas.clientHeight))
     renderer.render(scene, camera)
     if (first) events.ready()
     first = false
@@ -187,7 +202,7 @@ export function mountCamry(canvas, initial, events) {
     ray.setFromCamera(pointer, camera)
     const hits = ray.intersectObjects(model.parts.filter(p => p.visible), true)
     const part = hits[0]?.object.parent
-    if (state.inspecting) events.select(part?.name || '')
+    if (state.inspecting) events.select(part?.name && !state.isolate ? part.name : '')
     else if (part?.userData.pivot) events.toggle(part.userData.pivot.id)
   }
   function turn(dx, dy) {
@@ -264,7 +279,16 @@ export function mountCamry(canvas, initial, events) {
           zoom = 1
           first = true
         }
-      } else if (next.focus !== state.focus) wantZoom = 1
+      } else if (next.focus !== state.focus) {
+        const [a, e] = angles[next.focus] || views.inspection
+        wantAngle = nearerAngle(angle, a)
+        wantElevation = e
+        wantZoom = 1
+      }
+      if (next.isolate !== state.isolate || (next.isolate && next.selected !== state.selected)) {
+        zoom = wantZoom = 1
+        first = true
+      }
       state = next
       wake()
     },
@@ -274,6 +298,7 @@ export function mountCamry(canvas, initial, events) {
       cancelAnimationFrame(frame)
       observer.disconnect()
       highlight('')
+      guide.dispose()
       batches.dispose()
       model.lift.dispose()
       model.tool.dispose()

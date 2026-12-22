@@ -29,12 +29,19 @@ Aim for a release-ready mobile and desktop 3D garage. Keep the RAV4's existing f
 - [x] Check responsive behavior and runtime cost. Document reproducible evidence and outstanding issues.
 - [x] Publish the last passing build and confirm the live revision.
 
+## Reference follow-up
+
+- [x] Rework the hood, fascia, sides, rear contours and pedestal wing. Add Silver for comparison against the supplied body views.
+- [x] Expand V6 internals, rear suspension, wiring and exhaust from the parts references. Preserve separate factory and modified hardware.
+- [x] Add section cameras, an assembly picker, red displacement guides and isolation. Check guide anchors at both ride heights.
+- [x] Verify 674 tests and a production build. Measure all six presets and record the increase in geometry cost.
+
 ## Next iteration
 
 - [ ] Profile frame times, first render, memory and context recovery on an actual iPhone and a midrange Android device. Start with Show, then repeatedly switch cars and open the V6 inspection.
 - [ ] Add screenshot comparisons for stock and modified front, rear and cabin views in CI. Keep the numeric clearance tests.
 - [ ] Compare the rear quarter, door seams and lighting with calibrated photos from the same camera angle. Refine the highest visible discrepancy first.
-- [ ] Refine the intake connections, suspension mounting hardware and wiring steps. Maintain reversibility, time limits and tool clearance.
+- [ ] Animate connector release and refitting for the front harness and intake. Test clearances across the entire motion and reversal, including interrupted presets.
 - [ ] Profile the deferred RAV4 scene and shared Three.js chunk. Investigate finer splitting only where it improves measured load times.
 - [ ] Evaluate a separate Camry drivetrain and cockpit for driving modes. Keep RAV4-specific systems confined to Pearl.
 

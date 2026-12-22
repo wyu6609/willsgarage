@@ -173,6 +173,12 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
   const [focus, setFocus] = useState('all')
   const [amount, setAmount] = useState(1)
   const [selected, setSelected] = useState('')
+  const [catalog, setCatalog] = useState([])
+  const [isolate, setIsolate] = useState(false)
+  function select(name) {
+    setSelected(name)
+    if (!name) setIsolate(false)
+  }
   const [install, setInstall] = useState('')
   const [sound, setSound] = useState('')
   const canvas = useRef(null)
@@ -183,8 +189,8 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
   const stop = () => setSpin(false)
   const { scene, status, attempt, retry } = useShowroom({
     build, instant: saved.instant, inspecting, focus, amount, selected, spin,
-    cabin: !inspecting && cabin, lights, open,
-  }, { install: setInstall, toggle, select: setSelected, stop }, canvas)
+    cabin: !inspecting && cabin, lights, open, isolate: inspecting && isolate && !!selected,
+  }, { install: setInstall, toggle, select, catalog: setCatalog, stop }, canvas)
   useEffect(() => {
     function syncBuilds() {
       const { builds } = camryStore.open().saved
@@ -198,7 +204,7 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
     setDrawer(false)
     setMenu(false)
     setCabin(false)
-    setSelected('')
+    select('')
     setFocus('all')
     setAmount(1)
   }, [inspecting])
@@ -209,11 +215,13 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
       if (menu) setMenu(false)
       else if (drawer) setDrawer(false)
       else if (cabin) setCabin(false)
+      else if (isolate) setIsolate(false)
+      else if (selected) select('')
       else if (inspecting) exitInspection()
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [menu, drawer, cabin, inspecting, exitInspection])
+  }, [menu, drawer, cabin, inspecting, exitInspection, selected, isolate])
   const update = delta => setGarage(camryStore.save(saved, delta))
   function apply(current) {
     // Keep the user's panel positions unless the lift or moving parts need clearance.
@@ -254,7 +262,7 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
         <div>
           <div className="wg-eyebrow">{inspecting ? 'Exploded view' : '2022 Toyota'}</div>
           <h1>Camry <em>TRD</em></h1>
-          <p>{inspecting ? 'Select a part to identify it' : '3.5L V6'}{!inspecting && <> <i /> 301 hp <i /> {preset}</>}</p>
+          <p>{inspecting ? 'Select a part on the model or in the list' : '3.5L V6'}{!inspecting && <> <i /> 301 hp <i /> {preset}</>}</p>
         </div>
         {inspecting ? <button className="secondary" onClick={exitInspection}><ArrowLeft size={16} /> Garage</button> :
           <div className="wg-finishes">
@@ -284,12 +292,31 @@ export function CamryViewer({ inspecting, enterInspection, exitInspection }) {
             <button onClick={() => scene.current?.skip()} title="Finish this build">Skip</button>
           </div> :
           <div className="wg-live" role="status">
-            {(inspecting ? selected : sound) || (!stored && 'Unsaved changes will reset on reload')}
+            {(!inspecting && sound) || (!stored && 'Unsaved changes will reset on reload')}
           </div>}
       </div>
       {inspecting ? <div className="wg-inspector">
-        <div className="wg-sections">{Object.entries(sections).map(([id, label]) =>
-          <button key={id} aria-pressed={focus === id} onClick={() => { setSelected(''); setFocus(id) }}>{label}</button>)}</div>
+        <div className="wg-picker">
+          <label className="wg-choose">
+            <select aria-label="Select an assembly" value={selected} onChange={e => select(e.target.value)}>
+              <option value="">{sections[focus]} · {catalog.length || '…'} assemblies</option>
+              {catalog.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+            <ChevronDown size={15} />
+          </label>
+          <button disabled={!selected} aria-pressed={isolate} onClick={() => setIsolate(v => !v)}>
+            {isolate ? 'Show all' : 'Isolate'}
+          </button>
+        </div>
+        <div className="wg-sections" role="group" aria-label="Inspection section">
+          {Object.entries(sections).map(([id, label]) =>
+            <button key={id} aria-pressed={focus === id} onClick={e => {
+              select('')
+              if (id !== focus) setCatalog([])
+              setFocus(id)
+              e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+            }}>{label}</button>)}
+        </div>
         <div className="wg-range">
           <button onClick={() => setAmount(0)}>Assembled</button>
           <input type="range" aria-label="Exploded separation" min="0" max="100" value={Math.round(amount * 100)}

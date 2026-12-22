@@ -120,8 +120,32 @@
 .wg-rgb label { display: flex; align-items: center; gap: 12px; min-height: 42px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums }
 .wg-rgb span { min-width: 30px; text-align: end }
 .wg-rgb input { flex: 1; accent-color: var(--ink) }
-.wg-inspector { display: grid; justify-items: center; gap: 10px; padding-bottom: clamp(14px, 4vh, 46px); min-width: 0 }
-.wg-sections { display: flex; max-width: 100%; overflow: auto; padding: 0 18px; scrollbar-width: none }
+.wg-picker {
+  display: flex; align-items: center; width: min(460px, calc(100% - 28px)); gap: 7px; min-width: 0;
+}
+.wg-choose { position: relative; flex: 1; min-width: 0 }
+.wg-choose select, .wg-picker button {
+  min-height: 41px; border-radius: 22px; border: 1px solid #dce0e5; background: white;
+  color: var(--ink); font-size: 13px; font-weight: 600; padding-inline: 15px; font-family: inherit
+}
+.wg-choose select { appearance: none; width: 100%; text-overflow: ellipsis; padding-right: 32px; cursor: pointer }
+.wg-choose svg { position: absolute; top: 50%; transform: translateY(-50%); right: 12px; pointer-events: none }
+.wg-picker button:disabled { color: #868992; cursor: default; background: transparent }
+.wg-picker button[aria-pressed=true] { color: white; background: var(--red); border-color: var(--red) }
+.wg-inspector { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; padding-bottom: clamp(14px, 4vh, 46px); min-width: 0 }
+.wg-sections { display: flex; max-width: 100%; min-width: 0; overflow-x: auto; padding: 0 16px; scrollbar-width: thin; overscroll-behavior-x: contain }
+.wg-sections button { flex-shrink: 0 }
+@media (max-height: 520px) { .wg-sections { scrollbar-width: none } }
+@media (max-width: 720px) {
+  .wg-sections { scrollbar-width: none }
+  .wg-choose select { font-size: 16px }
+  .wg-picker button { padding-inline: 11px }
+}
+@media (max-height: 520px) and (min-width: 620px) {
+  .wg-inspector { grid-template-columns: 1fr 1fr }
+  .wg-sections { grid-column: 1 / -1; grid-row: 1 }
+  .wg-inspector .wg-picker { width: calc(100% - 14px); margin-left: 12px }
+}
 .wg-sections button { padding: 0 15px; min-height: 39px }
 .wg-sections button[aria-pressed=true] { color: white; background: var(--ink) }
 .wg-range { display: flex; width: min(480px, 90%); gap: 15px; font-size: 13px; font-weight: 580; align-items: center }

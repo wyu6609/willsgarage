@@ -17,6 +17,57 @@ const eachPoint = (part, visit) => {
 }
 test.after(() => model.dispose())
 
+test('2GR-FKS block, pistons and four cams follow the 60-degree twin-bank layout', () => {
+  poseCamry(model, stock)
+  const block = group('2GR-FKS V6 cylinder block')
+  const core = model.parts.filter(p => p.userData.engineCore)
+  for (const [name, count] of [['piston and rings', 6], ['connecting rod', 6], ['camshaft', 4],
+    ['valves and springs', 4], ['valve cover', 2], ['cylinder head', 2], ['intake runners', 2]]) {
+    assert.equal(core.filter(g => g.name.includes(name)).length, count, name)
+  }
+  const bankZ = []
+  for (const s of [1, -1]) {
+    const axis = new T.Vector3(s * .5, Math.cos(Math.PI / 6), 0)
+    const station = []
+    for (const i of [0, 1, 2]) {
+      const n = 2 * i + (s === 1 ? 1 : 2)
+      const piston = group('Cylinder ' + n + ' piston and rings')
+      const rod = group('Cylinder ' + n + ' connecting rod')
+      const z = piston.userData.bounds.getCenter(new T.Vector3()).z
+      station.push(z)
+      assert.ok(near(rod.userData.bounds.getCenter(new T.Vector3()).z, z))
+      const origin = new T.Vector3(-1.462, .391, z)
+      const deck = origin.clone().addScaledVector(axis, .22)
+      const ray = new T.Raycaster(deck, axis.clone().negate(), 0, .10)
+      assert.equal(ray.intersectObject(block).length, 0, 'Open bore ' + n)
+      ray.ray.origin.z += .049
+      assert.ok(ray.intersectObject(block).length > 0, 'Deck rim ' + n)
+      let radial = 0
+      eachPoint(piston, p => {
+        const q = p.sub(origin)
+        radial = Math.max(radial, q.addScaledVector(axis, -axis.dot(q)).length())
+      })
+      assert.ok(radial > .0469 && radial <= .0471, '94 mm bore ' + n)
+    }
+    assert.ok(near(station[1] - station[0], .1055))
+    assert.ok(near(station[2] - station[1], .1055))
+    bankZ.push(station[0])
+  }
+  assert.ok(near(bankZ[1] - bankZ[0], .0366))
+})
+
+test('fully separated V6 components have disjoint bounds with either intake', () => {
+  for (const coldAir of [false, true]) {
+    poseCamry(model, { ...stock, coldAir }, { explosion: 1 })
+    const active = model.parts.filter(g => g.visible && g.userData.engineCore)
+    const boxes = active.map(g => new T.Box3().setFromObject(g))
+    assert.ok(active.length >= 40)
+    for (let i = 0; i < active.length; i++) for (let j = 0; j < i; j++) {
+      assert.ok(!boxes[i].intersectsBox(boxes[j]), active[i].name + ' overlaps ' + active[j].name)
+    }
+  }
+})
+
 test('intake components stay below the moving hood throughout the reversible swap', () => {
   const hood = model.parts.find(g => g.userData.pivot?.id === 'hood')
   // Form conservative 5 cm strips from the lowest point across each

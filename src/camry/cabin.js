@@ -515,8 +515,12 @@ function consoleTrim(k,m) {
 
 function floor(k,m) {
   const carpet = k.group('Floor and TRD mats','cabin',[0,-0.3,0])
-  box(carpet,m.trim,0.031,0.238,0,1.968,0.034,1.538)
-  box(carpet,m.trim,1.304,0.238,0,0.578,0.034,1.286)
+  // Leave a channel beneath the cabin for the resonator and formed shield.
+  for (const s of sides) {
+    box(carpet,m.trim,0.031,0.238,0.432*s,1.968,0.034,0.674)
+    box(carpet,m.trim,1.304,0.238,0.369*s,0.578,0.034,0.548)
+  }
+  box(carpet,m.trim,0.320,0.250,0,2.546,0.010,0.190)
   for (const s of sides) {
     box(carpet,m.trim,0.015,0.256,s*0.799,1.863,0.047,0.116,0.015)
     box(carpet,m.trim,-0.903,0.4,s*0.777,0.104,0.309,0.119,0.029)
