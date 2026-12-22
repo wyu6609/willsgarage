@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { WorkshopPanel, WorkshopTabs } from '../WorkshopPanel.jsx'
 import { PaintPanel } from '../PaintPanel.jsx'
-import { colors, modIds, mods, presets } from './config.js'
+import { colors, modIds, mods, presets, toggleMod } from './config.js'
 import '../paintPanel.css'
 import './camryWorkshop.css'
 
@@ -13,33 +13,37 @@ const palette = colors.map(([name, hex]) => [hex, name])
 const options = presets.map(([name, build]) => ({ name, build }))
 const matches = (a, b) => a.paint === b.paint && modIds.every(id => a[id] === b[id])
 const partIcons = {
-  bronze: Disc3, lowered: MoveDown, tint: Armchair, visors: Settings2, spats: Layers3,
-  showFront: Lamp, showRear: Lightbulb, lip: CarFront, roofLip: Wind, canards: Wind,
+  lexusFront: Lamp, showFront: Lamp, amberFront: Lamp, showRear: Lightbulb, clearRear: Lightbulb, tint: Armchair,
+  lip: CarFront, roofLip: Wind, spats: Layers3, canards: Wind, visors: Settings2,
+  bronze: Disc3, lowered: MoveDown,
   quad: Gauge, coldAir: Wind, burble: AudioLines,
 }
 // The compact first row keeps all five labels legible in the phone tray.
 const labels = {
   bronze: 'Wheels', lowered: 'Coilovers', tint: 'Tint', visors: 'Visors', spats: 'Spats',
-  showFront: 'Headlights', showRear: 'Taillights', lip: 'Duckbill', roofLip: 'Roof lip',
+  lexusFront: 'Lexus', showFront: 'Quad LED', amberFront: 'Amber', showRear: 'Smoked', clearRear: 'Clear', lip: 'Duckbill', roofLip: 'Roof lip',
   quad: 'Exhaust', coldAir: 'Intake', burble: 'Burbles',
 }
 
-function Parts({ current, apply, rev }) {
+function Parts({ current, apply, rev, lights, setLights }) {
   return <div className="parts-grid camry-parts" role="group" aria-label="Vehicle accessories">
     {Object.entries(partIcons).map(([id, Icon]) => {
       const { name, detail } = mods[id]
       return <button type="button" key={id} data-part={id} aria-label={name} aria-pressed={current[id]}
         aria-description={detail} title={name + ' · ' + detail}
-        onClick={() => apply({ ...current, [id]: !current[id] })}>
+        onClick={() => apply(toggleMod(current, id))}>
         <Icon size={20} aria-hidden="true" />{labels[id] ?? name}
         <small>{current[id] ? 'Remove' : 'Install'}</small>
       </button>
     })}
-    <div className="part-tools">
-      <button type="button" onClick={rev}>
-        <Volume2 size={16} aria-hidden="true" /> Preview V6 sound
-      </button>
-    </div>
+    <button type="button" aria-pressed={lights} onClick={() => setLights(value => !value)}>
+      <Lightbulb size={20} aria-hidden="true" /> Lights
+      <small>{lights ? 'On' : 'Off'}</small>
+    </button>
+    <button type="button" aria-label="Preview V6 sound" onClick={rev}>
+      <Volume2 size={20} aria-hidden="true" /> V6
+      <small>Preview</small>
+    </button>
   </div>
 }
 
@@ -54,8 +58,10 @@ function CamryProfile({ build }) {
       <path fill="#1d242c" d="M87 12L85 25H90L90 12Z" />
       <path d="M8 50L162 49" stroke="#1b2127" strokeWidth="4" />
       <path d="M45 51H125" stroke="#d72634" />
-      <path d="M12 35L28 33L21 37H10" fill="#f5fbff" strokeWidth=".8" />
-      <path d="M163 31L147 30L155 35H165" fill={build.showRear ? '#68151e' : '#d92a36'} />
+      <path d="M12 35L28 33L21 37H10" fill={build.amberFront ? '#ffaf38' : build.showFront || build.lexusFront ? '#202839' : '#f5fbff'} strokeWidth=".8" />
+      {build.lexusFront && <path d="M15 35L11 37L24 35" fill="none" stroke="#cef1ff" strokeWidth="1.5" />}
+      {build.showFront && <path d="M11 36h2l1-2m1 2h2l1-2m1 2h2l1-2m1 1h2l1-2" fill="none" stroke="#fff" strokeWidth="1" />}
+      <path d="M163 31L147 30L155 35H165" fill={build.clearRear ? '#e2e5ed' : build.showRear ? '#291923' : '#d92a36'} />
       {!build.lip && <path d="M148 26L148 21H164L160 27" fill="none" strokeWidth="3" />}
       {build.roofLip && <path d="M107 11L116 12" strokeWidth="3" />}
       <path fill="none" d="M42 39L136 35M86 28L85 47" opacity=".55" strokeWidth="1" />
@@ -97,7 +103,7 @@ function BuildList({ items, current, apply, remove }) {
 }
 
 export function CamryWorkshop({
-  drawer, saved, apply, update, close, rev, spinning, controls, install, children, stored = true,
+  drawer, saved, apply, update, close, rev, lights, setLights, spinning, controls, install, children, stored = true,
 }) {
   const { current, instant, builds } = saved
   const details = drawer === 'details'
@@ -120,7 +126,7 @@ export function CamryWorkshop({
       <WorkshopTabs vehicle="Camry TRD" current={current} savedCount={builds.length}
         instant={instant} setInstant={value => update({ instant: value })} manage={manage}>
         {(tab, edit) => tab === 'Parts' ? (
-          <Parts current={current} apply={apply} rev={rev} />
+          <Parts current={current} apply={apply} rev={rev} lights={lights} setLights={setLights} />
         ) : tab === 'Paint' ? (
           <PaintPanel paint={current.paint} palette={palette} controls={{
             setPaint: hex => update({ current: { ...current, paint: hex.toUpperCase() } }),

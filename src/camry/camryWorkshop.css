@@ -1,24 +1,9 @@
 .camry-parts.parts-grid {
-  grid-template-rows: repeat(4, minmax(55px, 1fr)) minmax(48px, auto);
-}
-.camry-parts.parts-grid > button:nth-child(13) {
-  grid-column: span 2;
-}
-.camry-parts .part-tools {
-  grid-column: span 4;
-  grid-template-columns: 1fr;
-}
-.camry-parts .part-tools button {
-  min-height: 44px;
+  grid-template-rows: repeat(6, minmax(54px, 1fr));
 }
 @media (min-width: 370px) and (max-width: 790px) and (min-height: 521px) {
   .camry-parts.parts-grid {
-    grid-template-rows: repeat(3, minmax(52px, 1fr)) auto;
+    grid-template-rows: repeat(4, minmax(52px, 1fr));
   }
-  .camry-parts.parts-grid > button:nth-child(13) {
-    grid-column: span 5;
-  }
-  .camry-parts .part-tools {
-    grid-column: 1 / -1;
-  }
+  .camry-parts.parts-grid > button:nth-child(-n+10) { grid-column: span 4; }
 }

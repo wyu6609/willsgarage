@@ -67,7 +67,7 @@ test('both lamp plugs sit behind the installed housing and the harness clears th
   for (const [side, s] of [['Right', -1], ['Left', 1]]) {
     const harness = bounds(side + ' fender and headlamp harness')
     const ray = new T.Raycaster(new T.Vector3(-1.8, .65, .584 * s), new T.Vector3(-1, 0, 0))
-    for (const lamp of [' swept headlight', ' smoked triple projectors']) {
+    for (const lamp of [' swept headlight', ' smoked triple projectors', ' smoked quad projectors', ' Lexus triple beams']) {
       const wall = ray.intersectObject(part(side + lamp), true)[0].point.x
       assert.ok(Math.abs(wall - harness.min.x) < .003)
     }

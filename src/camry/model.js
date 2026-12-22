@@ -10,7 +10,7 @@ import { addExhaust } from './exhaust.js'
 import { addHarness } from './harness.js'
 import { addSuspension } from './suspension.js'
 import { wheelPhase } from './wheelService.js'
-import { family, stock } from './config.js'
+import { family, stock, lampId, lampSlot } from './config.js'
 
 const standard = (color, roughness, metalness = 0, rest = {}) =>
   new T.MeshStandardMaterial({ color, roughness, metalness, side: T.DoubleSide, ...rest })
@@ -48,7 +48,7 @@ function batch(part, materials, sourceGeometry) {
     geo.applyMatrix4(obj.matrixWorld)
     if (!geo.attributes.normal) geo.computeVertexNormals()
     for (const key in geo.attributes) {
-      if (key === 'position' || key === 'normal' || (mat.map && key === 'uv') ||
+      if (key === 'position' || key === 'normal' || ((mat.map || mat.emissiveMap) && key === 'uv') ||
           (mat.vertexColors && key === 'color')) continue
       geo.deleteAttribute(key)
     }
@@ -80,9 +80,13 @@ function batch(part, materials, sourceGeometry) {
   part.userData.side = Math.sign(part.userData.offset[2])
 }
 
-export const replacements = { struts: 'lowered', wheels: 'bronze', intake: 'coldAir', wing: 'lip', pipes: 'quad',
-  frontLamps: 'showFront', rearLamps: 'showRear' }
+export const replacements = { struts: 'lowered', wheels: 'bronze', intake: 'coldAir', wing: 'lip', pipes: 'quad' }
+// The two white lamp kits share the same bumper inserts.
+const hasPods = lamp => lamp === 'showFront' || lamp === 'lexusFront'
 export function installed(section, build) {
+  if (section === 'fogPods') return hasPods(lampId(build, 'frontLamps'))
+  const slot = lampSlot(section)
+  if (slot) return section === lampId(build, slot)
   if (section in replacements) return !build[replacements[section]]
   if (section === 'coilovers') return build.lowered
   return !(section in stock) || build[section]
@@ -131,7 +135,9 @@ export function createCamry() {
     })
     textures.forEach(t => t.dispose())
   }
-  const model = { root, m, parts, lamps, dispose }
+  const trim = [...materials].find(mat => mat.userData.splitterStripe)
+  const insert = [...materials].find(mat => mat.userData.diffuserInsert)
+  const model = { root, m, parts, lamps, dispose, trim, insert, silver: insert?.color.clone() }
   poseCamry(model, stock)
   return model
 }
@@ -156,7 +162,10 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
   const lift = wheelWork ? arch(t, .055, .18, .84, .945) : 0
   const rearLift = key === 'quad' ? arch(t, .055, .16, .84, .945) : 0
   const drop = key === 'lowered' ? smooth(t, .78, .98) : value('lowered')
-  const headlamps = key === 'showFront'
+  const slot = lampSlot(key)
+  const from = install?.from || slot
+  const to = install?.to || key
+  const headlamps = slot === 'frontLamps'
   const hoodLift = headlamps || key === 'coldAir' ? arch(t, 0, .16, .84, 1) : 0
   const fascia = headlamps ? arch(t, .12, .28, .72, .88) : 0
   const service = wheelWork || key === 'quad'
@@ -168,21 +177,36 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
   m.paint.metalness = build.paint === '#979BA0' ? .59 : .35
   m.paint.roughness = build.paint === '#979BA0' ? .34 : .285
   m.glass.opacity = .54 + value('tint') * .29
+  const choice = slot && (t < .5 ? from : to)
+  if (model.trim) {
+    const white = hasPods(headlamps ? choice : lampId(build, 'frontLamps'))
+    model.trim.color.copy(white ? m.gloss.color : m.red.color)
+  }
+  if (model.insert) {
+    const clear = slot === 'rearLamps' ? choice === 'clearRear' : build.clearRear
+    model.insert.color.copy(clear ? m.gloss.color : model.silver)
+  }
   lamps.forEach(mat => { mat.emissiveIntensity = mat.userData.glow * lights })
   for (const part of parts) {
     const { section, family: category, offset, pivot, base, side, intakeStep = .5 } = part.userData
-    const outgoing = key && replacements[section] === key
-    const incoming = key && (section === key || (section === 'coilovers' && key === 'lowered'))
-    part.visible = inSection(part, focus) && installed(section, build) &&
+    const pods = headlamps && section === 'fogPods'
+    const outgoing = pods ? hasPods(from) && !hasPods(to)
+      : slot ? section === from : key && replacements[section] === key
+    const incoming = pods ? !hasPods(from) && hasPods(to)
+      : slot ? section === to : key && (section === key || (section === 'coilovers' && key === 'lowered'))
+    // During a redirected swap the parked configuration can still point at
+    // a third, now detached pair. Only animate the two live endpoints.
+    part.visible = (!slot || lampSlot(section) !== slot) &&
+      inSection(part, focus) && (pods ? hasPods(choice) : installed(section, build)) &&
       (!isolate || !selected || selected === part.name)
     let gap = 0
     if (outgoing || incoming) {
       const step = key === 'coldAir' ? (.5 - intakeStep) * .14 : 0
       const swap = key === 'lowered' ? .31 : headlamps ? .275 : key === 'coldAir' ? .22 : key === 'bronze' ? .17 : .04
       const time = outgoing ? t : 1 - t
-      const solo = !Object.values(replacements).includes(key)
+      const solo = !slot && !Object.values(replacements).includes(key)
       gap = solo ? 1 - smooth(t, .06, .96) : smooth(time, swap + step, .49 + step)
-      if (headlamps && part.userData.fascia) gap = 1 - smooth(t, .46, .69)
+      if (headlamps && part.userData.fascia) gap = smooth(time, .31, .49)
       if (key === 'quad') {
         // Free flange hardware first. Stagger the two sides, keeping muffler
         // and tips rigid until the rubber isolators are clear of the hangers.
@@ -254,7 +278,7 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
           pos.z += side * .42 * gap * gap
           pos.x += (key === 'spats' ? .48 : -.48) * gap
           break
-        case 'showFront':
+        case 'lexusFront': case 'amberFront': case 'showFront':
           pos.x -= (part.userData.fascia ? .25 : .34) * gap
           pos.z += side * .33 * gap * gap
           if (!part.userData.fascia) pos.y += .15 * gap * gap

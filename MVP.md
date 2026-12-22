@@ -43,6 +43,12 @@ Aim for a release-ready mobile and desktop 3D garage. Keep the RAV4's existing f
 - [x] Rebuild the rear glass, quarters, lid, lamps and lower fascia. Add Rear ¾, check both presets and test the adjoining seams.
 - [x] Pass 690 tests and build the site. Record CPU and mesh results for the six presets.
 
+## Camry lighting and rear trim
+
+- [x] Fit three optional headlight assemblies and two taillight finishes to the stock mounts. Test lights on and off, one-step replacement, mid-swap redirection, restoration, and inspection.
+- [x] Reshape wing tips and duckbill ends, add ribbed diffuser trim and verify the muffler removal path with rear extensions fitted.
+- [x] Check the desktop and phone workshop, saved builds and both vehicles.
+
 ## Next iteration
 
 - [ ] Profile frame times, first render, memory and context recovery on an actual iPhone and a midrange Android device. Start with Show, then repeatedly switch cars and open the V6 inspection.

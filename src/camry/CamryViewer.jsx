@@ -136,7 +136,7 @@ export function CamryViewer({ intro, odo, covered, inspecting, enterInspection, 
   function apply(current) {
     // Keep the user's panel positions unless the lift or moving parts need clearance.
     if (['quad', 'bronze', 'lowered'].some(id => build[id] !== current[id])) setOpen(closed)
-    else if (['lip', 'showRear', 'roofLip'].some(id => build[id] !== current[id]))
+    else if (['lip', 'showRear', 'clearRear', 'roofLip'].some(id => build[id] !== current[id]))
       setOpen(old => ({ ...old, trunk: false }))
     setView('front')
     stop()
@@ -209,7 +209,8 @@ export function CamryViewer({ intro, odo, covered, inspecting, enterInspection, 
         isolate={isolate} setIsolate={setIsolate} scene={scene} exitInspection={exitInspection} />}
     </div>
     {workshop && <CamryWorkshop drawer={drawer} saved={saved} stored={stored} apply={apply} update={update}
-      close={closeDrawer} rev={rev} spinning={spin} controls={controls.current} install={install}>
+      close={closeDrawer} rev={rev} lights={lights} setLights={setLights}
+      spinning={spin} controls={controls.current} install={install}>
       <CamryDetails build={build} preset={preset} odo={odo} />
     </CamryWorkshop>}
     <GarageDock vehicle="camry-trd" dock={dock} controls={controls} spinning={spin} drawer={drawer}

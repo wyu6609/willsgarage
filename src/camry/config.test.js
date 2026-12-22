@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { carFromLocation, modelUrl, cleanBuild, loadCamry, modIds, stock, presets } from './config.js'
+import { carFromLocation, modelUrl, cleanBuild, loadCamry, modIds, stock, presets, showBuild, toggleMod, lampId, lampSets } from './config.js'
 import { parseRoute, routePath } from '../routes.js'
 import { read, persist } from '../storage.js'
 
@@ -48,4 +48,33 @@ test('the sandbox never writes to the original Pages site storage', t => {
   assert.equal(read('camryRecords'), 'camryRecords')
   assert.equal(read('builds'), 'builds')
   assert.equal(read('camry'), 'camry')
+})
+
+test('alternate lamps replace one pair at a time and cannot resurrect the previous pair', () => {
+  for (const [slot, variants] of Object.entries(lampSets)) {
+    for (const id of variants) for (const next of variants.filter(v => v !== id)) {
+      const first = toggleMod(stock, id)
+      const second = toggleMod(first, next)
+      assert.deepEqual(second, { ...stock, [next]: true })
+      assert.deepEqual(toggleMod(second, next), stock)
+      assert.equal(lampId(first, slot), id)
+      const saved = loadCamry({ current: second, builds: [{ name: 'A', build: first }] })
+      assert.deepEqual(saved.current, second)
+      assert.deepEqual(saved.builds[0].build, first)
+      const bad = cleanBuild({ ...first, [next]: true })
+      assert.equal(variants.filter(key => bad[key]).length, 1)
+    }
+  }
+})
+
+test('Show defaults to triple beams and existing saved amber cars keep their original lamps', () => {
+  const { lexusFront, amberFront, clearRear, ...previous } = showBuild
+  assert.equal(lexusFront, true)
+  const legacy = { ...previous, showFront: true }
+  const custom = { ...legacy, paint: '#AA1122' }
+  const garage = loadCamry({ current: legacy, builds: [{ name: 'Original', build: legacy }] })
+  assert.deepEqual(garage.current, showBuild)
+  assert.deepEqual(garage.builds[0].build, toggleMod(showBuild, 'amberFront'))
+  assert.deepEqual(loadCamry({ current: custom }).current, { ...garage.builds[0].build, paint: custom.paint })
+  assert.deepEqual(loadCamry(garage), garage)
 })

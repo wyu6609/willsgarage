@@ -42,8 +42,8 @@ test('rear sections have finite geometry, distinct part IDs and restrained mesh 
     assert.ok(box.max.x < 2.473, g.name)
     assert.ok(box.min.y > .135, g.name)
   }
-  assert.ok(triangles < 26000, triangles + ' rear triangles, including all alternatives')
-  for (const build of [stock, showBuild]) {
+  assert.ok(triangles < 31500, triangles + ' rear triangles, including all alternatives')
+  for (const build of [stock, showBuild, { ...showBuild, showRear: false, clearRear: true }]) {
     const active = parts.filter(g => installed(g.userData.section, build))
     const batches = active.reduce((sum, g) => sum + new Set(g.children.map(o => o.material)).size, 0)
     assert.ok(batches <= 50, batches + ' material batches in active rear assembly')
@@ -59,7 +59,7 @@ test('TRD bumper sets the overall length, with wraparound lamp pairs above the p
   const recess = ray.intersectObject(lid)[0].point.x
   ray.ray.origin.y = .845
   assert.ok(ray.intersectObject(lid)[0].point.x > recess + .035)
-  for (const section of ['rearLamps', 'showRear']) {
+  for (const section of ['rearLamps', 'showRear', 'clearRear']) {
     const banks = select(section).filter(g => !g.userData.pivot).map(bounds)
     assert.ok(near(banks[0].min.z, -banks[1].max.z))
     for (const bank of banks) {
@@ -133,12 +133,12 @@ test('decklid, wing options and inner lights move together and leave a usable tr
   }
   assert.ok(near(pivot.point[0], rearWindow(0, 1)[0]))
   for (const section of ['wing', 'lip']) assert.deepEqual(select(section)[0].userData.pivot, pivot)
-  for (const section of ['rearLamps', 'showRear']) {
+  for (const section of ['rearLamps', 'showRear', 'clearRear']) {
     const clusters = select(section)
     assert.equal(clusters.length, 3)
     assert.equal(clusters.filter(g => g.userData.pivot === pivot).length, 1)
     for (const lamp of clusters) {
-      assert.ok(lamp.children.some(obj => obj.material === m.tail))
+      assert.ok(lamp.children.some(obj => obj.material === m.tail || obj.material.userData.glow > 0))
       if (lamp.userData.pivot) assert.ok(bounds(lamp).max.z < .603)
       else assert.ok(Math.abs(bounds(lamp).getCenter(new THREE.Vector3()).z) > .603)
     }

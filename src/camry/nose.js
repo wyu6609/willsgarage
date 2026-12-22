@@ -485,11 +485,15 @@ function showFinishes() {
     red: light(0x60030a, 0xff0011, 1.2),
     halo: light(0x2c090f, 0xff0711, 0.5),
     amber: light(0x8c3c03, 0xff7702, 1.35),
+    white: light(0x505962, 0xbbecff, 1.12),
+    porcelain: light(0x606578, 0xe6eeff, 1.45),
+    ice: light(0x101c49, 0x4273ff, 1.24),
+    reflector: new T.MeshStandardMaterial({ color: 0xb76818, roughness: .33, side: T.DoubleSide }),
   }
 }
 
-function showHeadlamp({ group, m }, s, side, light) {
-  const lamp = group(side + ' smoked triple projectors', 'showFront', [-0.51, 0.19, 0.37 * s])
+function amberHeadlamp({ group, m }, s, side, light) {
+  const lamp = group(side + ' smoked triple projectors', 'amberFront', [-0.51, 0.19, 0.37 * s])
   housing(lamp, m, s)
   // The lower light pipe turns up at the inner corner, fading to a point
   // over the fender. A narrow shell around it is visible with lights off.
@@ -516,7 +520,7 @@ function showHeadlamp({ group, m }, s, side, light) {
     add(light.red, new T.SphereGeometry(.020, 16, 8), 14).scale.z = .45
   }
   // Paired amber grille inserts recessed between the lower mesh surround.
-  const bars = group(side + ' grille marker LEDs', 'showFront', [-0.95, -0.09, 0.08 * s])
+  const bars = group(side + ' grille marker LEDs', 'amberFront', [-0.95, -0.09, 0.08 * s])
   // A curved diffuser sits proud of the lattice. Its amber return remains
   // visible in the three-quarter view even as the optical face foreshortens.
   bars.userData.fascia = true
@@ -532,9 +536,171 @@ function showHeadlamp({ group, m }, s, side, light) {
   }
 }
 
+// Close the small convex pupil without triangulating a zero-radius ring.
+function pupil(group, mat, rim, center) {
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute([center, ...rim].flat(), 3))
+  g.setIndex(Array.from({ length: rim.length - 1 }, (_, i) => [0, i + 1, i + 2]).flat())
+  g.computeVertexNormals()
+  mesh(group, mat, g)
+}
+
+function aftermarketCover(lamp, m, lens, s) {
+  const wing = housing(lamp, m, s)
+  // A rolled rim leaves the perimeter gasket visible. The new cover has
+  // a flatter optical face than the original single-projector dome.
+  return surface(lamp, lens, [[0, 10], [.035, 19], [.14, 34], [.25, 38], [.52, 42],
+    [.73, 39], [.9, 34], [.97, 22], [1, 10]].map(([v, d]) => wing.map(([z, lo, hi]) =>
+    face(s * z, T.MathUtils.lerp(lo, hi, v), 10 + (d - 10) * Math.min(1, (hi - lo) / 66)))), s < 0)
+}
+
+// XV70 quad-beam units. Four separate hooked light guides sit under the
+// projector bezels. The three thin outboard blades turn onto the fender.
+// https://www.kravenmotorsports.com/products/2018-2024-camry-8-lens-quad-beam-led-headlights
+function quadHeadlamp({ group, m }, s, side, light, lens) {
+  const lamp = group(side + ' smoked quad projectors', 'showFront', [-.51, .19, s * .37])
+  aftermarketCover(lamp, m, lens, s)
+  // Projector sockets follow the swept section. The physical lens, trim
+  // and dished bezel stay dark while only the polycarbonate guides light.
+  for (const [start, h, rise, width] of [[408, 621, 51, 58], [502, 625, 54, 60],
+    [596, 635, 55, 59], [689, 650, 55, 58]]) {
+    const center = start + 30
+    const socket = (scale, depth) => steps(16, t => {
+      const a = 2 * Math.PI * t
+      const curve = u => Math.sign(u) * Math.abs(u) ** .72
+      const z = curve(Math.cos(a)), y = curve(Math.sin(a))
+      return face(s * (center + (z * 27 + y * 5) * scale), h + 37 + y * 21 * scale, depth)
+    })
+    surface(lamp, m.trim, [socket(1.14, 18), socket(1, 24), socket(.81, 24), socket(.76, 19)])
+    surface(lamp, m.gloss, [socket(.76, 19), socket(.69, 23), socket(.48, 26), socket(.22, 27.6)])
+    pupil(lamp, m.gloss, socket(.22, 27.6), face(s * center, h + 37, 28))
+    const end = start + width
+    // Explicit inner and outer edges keep the knee sharp and the channel
+    // a consistent thickness as it turns up around the lens.
+    const profile = [[start, h + 2, start + 2, h + 11],
+      [start + 5, h, start + 6, h + 13], [end - 9, h + 1, end - 10, h + 14],
+      [end + 2, h + 2, end - 6, h + 15], [end + 6, h + 6, end - 5, h + 17],
+      [end + 20, h + rise, end + 8, h + rise + 1],
+      [end + 18, h + rise + 3, end + 10, h + rise + 4]]
+    const strip = (t, d) => profile.map(([a, b, c, e]) =>
+      face(s * T.MathUtils.lerp(a, c, t), T.MathUtils.lerp(b, e, t), d))
+    surface(lamp, m.gloss, [strip(-.25, 17), strip(-.23, 25), strip(1.23, 25), strip(1.25, 17)])
+    surface(lamp, light.white, [strip(0, 25), strip(.1, 29), strip(.9, 29), strip(1, 25)])
+  }
+  for (const [z, y, top] of [[782, 667, 732], [806, 676, 740], [830, 693, 751]]) {
+    const slash = [[z, y, 24, z + 6, y + 3, 24], [z + 2, y + 4, 27, z + 10, y + 7, 27],
+      [z + 24, top - 4, 27, z + 32, top - 2, 27], [z + 27, top, 24, z + 31, top, 24]]
+    loft(lamp, light.white, s, slash, 2)
+  }
+}
+
+const tripleCenters = [[470, 659], [574, 668], [678, 681]]
+
+// Light scattered by the molded outer lens. A small shared emission mask
+// keeps the soft blue reflection inside the clear shell, including when
+// either housing is removed. No fullscreen effect or extra draw calls.
+function tripleCover(lens) {
+  const w = 128, h = 48
+  const data = new Uint8Array(w * h * 4)
+  for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) {
+    const u = 320 + (col + .5) * 600 / w
+    const v = 590 + (row + .5) * 200 / h
+    let glow = 0
+    for (const [z, y] of tripleCenters) {
+      const r = ((u - z) / 47) ** 2 + ((v - y) / 27) ** 2
+      glow += .73 * Math.exp(-r) + .29 * Math.exp(-r * .29)
+    }
+    const i = (row * w + col) * 4
+    data[i] = data[i + 1] = data[i + 2] = Math.round(255 * Math.min(glow, 1))
+    data[i + 3] = 255
+  }
+  const cover = lens.clone()
+  cover.emissiveMap = new T.DataTexture(data, w, h)
+  cover.emissiveMap.minFilter = cover.emissiveMap.magFilter = T.LinearFilter
+  cover.emissiveMap.needsUpdate = true
+  cover.emissive.set(0x2676ff)
+  cover.toneMapped = false
+  cover.userData.glow = 5.5
+  return cover
+}
+
+// Lexus-style XV70 triple beam. The lower guide doubles back at the
+// grille to form a single pointed check and a tapered brow.
+// https://hwlmps.com/products/hwlmps-for-2018-2022-camry-full-led-trible-beam-headlights-lexus-style
+function lexusHeadlamp({ group, m }, s, side, light, lens) {
+  const lamp = group(side + ' Lexus triple beams', 'lexusFront', [-.51, .19, s * .37])
+  const cover = aftermarketCover(lamp, m, lens, s)
+  const coords = cover.geometry.attributes.position
+  const uv = new T.BufferAttribute(new Float32Array(coords.count * 2), 2)
+  for (let i = 0; i < coords.count; i++) {
+    uv.setXY(i, (Math.abs(coords.getZ(i)) - .32) / .60, (coords.getY(i) - .59) / .20)
+  }
+  cover.geometry.setAttribute('uv', uv)
+  // Follow both edges of the diffuser around the knee to avoid a rounded
+  // tube joint or two intersecting strips at the sharp inner corner.
+  const guide = [
+    [835, 687, 23, 836, 689, 23], [805, 665, 25, 811, 676, 25],
+    [748, 644, 26, 748, 660, 26], [680, 630, 26, 680, 649, 26],
+    [596, 619, 26, 596, 639, 26], [520, 614, 26, 520, 635, 26],
+    [442, 614, 26, 445, 635, 26], [379, 618, 26, 422, 635, 26],
+    [334, 621, 19, 402, 636, 26], [358, 648, 23, 398, 641, 26],
+    [385, 676, 23, 393, 663, 25], [442, 689, 24, 442, 676, 25],
+    [520, 700, 24, 520, 688, 25], [597, 710, 24, 597, 698, 25],
+    [681, 722, 23, 681, 711, 25], [748, 734, 23, 748, 724, 24],
+    [803, 745, 22, 803, 737, 24], [840, 754, 22, 840, 748, 22],
+    [869, 761, 18, 869, 759, 18],
+  ]
+  loft(lamp, light.porcelain, s, guide, 3)
+
+  // Nested octagonal rims, a recessed blue lens and a convex white core.
+  const facets = [[-1,-.63], [-.8,-1], [.8,-1], [1,-.63], [1,.7],
+    [.81,1], [-.81,1], [-1,.7], [-1,-.63]]
+  for (const [z,h] of tripleCenters) {
+    const ring = (r, d) => facets.map(([x,y]) =>
+      face(s * (z + (39*x + 6*y)*r), h + (21*y + 3*x)*r, d))
+    surface(lamp, m.gloss, [ring(1.24, 17), ring(1.12, 26), ring(.75, 26)])
+    surface(lamp, m.chrome, [ring(1.05, 27), ring(.91, 30), ring(.76, 21)])
+    surface(lamp, light.ice, [ring(.76, 21), ring(.61, 27), ring(.45, 29)])
+    pupil(lamp, light.porcelain, ring(.45, 29), face(s * z, h, 31))
+    ribbon(lamp, light.porcelain, s, [[z - 28, h + 8, h + 9, 31],
+      [z - 21, h + 13, h + 17, 31], [z - 7, h + 17, h + 18, 31]])
+  }
+  // Smoked outboard reflector with a passive amber edge.
+  ribbon(lamp, m.trim, s, [[737,668,671,22], [779,673,710,24],
+    [820,688,733,24], [847,705,741,22], [874,738,750,20], [881,749,752,18]])
+  for (const [z, y, h] of [[780,678,702], [798,684,716], [816,691,725], [834,701,732]]) {
+    ribbon(lamp, m.gloss, s, [[z, y, h, 27], [z + 8, y + 4, h + 5, 27]])
+  }
+  ribbon(lamp, light.reflector, s, [[852,711,716,26], [862,723,740,25],
+    [875,741,748,21], [881,750,751,19]])
+}
+
+function fogInsert({ group, m }, s, side) {
+  const pod = group(side + ' corner duct and fog lens', 'fogPods', [-.95, -.09, s * .25])
+  pod.userData.fascia = true
+  // Louvered gloss insert wraps back to the outboard lip. The small
+  // circular fog lens is recessed in its own dark, beveled lower pod.
+  const rim = [[641, 347, 351], [689, 294, 370], [718, 264, 369],
+    [744, 255, 367], [776, 277, 361], [800, 315, 352], [813, 342, 345]]
+  ribbon(pod, m.gloss, s, rim.map(([z, y, h]) => [z, y, h, 24, 22]))
+  for (const edge of [1, 2]) {
+    surface(pod, m.black, [3, edge === 1 ? 24 : 22].map(d => rim.map(p => face(s * p[0], p[edge], d))))
+  }
+  const bezel = (radius, d) => steps(20, u => {
+    const a = Math.PI * 2 * u
+    return face(s * (737 + Math.cos(a) * radius), 319 + Math.sin(a) * radius, d)
+  })
+  surface(pod, m.trim, [bezel(39, 23), bezel(34, 33), bezel(30, 32), bezel(28, 26)])
+  surface(pod, m.gloss, [bezel(28, 26), bezel(22, 29), bezel(12, 31)])
+  pupil(pod, m.gloss, bezel(12, 31), face(s * 737, 319, 32))
+  line(pod, m.trim, [face(s * 723, 331, 31), face(s * 737, 337, 31), face(s * 749, 333, 31)], 1.75)
+}
+
 function spoiler({ group, m }) {
   const lip = group('TRD front splitter', 'aero', [-0.7, -0.37, 0])
-  const stripe = group('Red splitter pinstripe', 'aero', [-0.86, -0.43, 0])
+  const finish = m.red.clone()
+  finish.userData.splitterStripe = true
+  const stripe = group('TRD splitter trim', 'aero', [-0.86, -0.43, 0])
   // Camry TRD stepped black split lip. The inboard bridge sits higher
   // than the two end pads. A thin red bead runs around each return.
   for (const s of [-1, 1]) {
@@ -555,7 +721,7 @@ function spoiler({ group, m }) {
     ribbon(lip, m.gloss, s, [[325,173,184,24],[493,157,191,26],
       [644,150,198,24],[720,151,242,23],[778,155,254,28],[835,164,268,30],
       [865,168,275,18],[877,173,256,14],[897,176,209,10],[915,171,180,3]])
-    line(stripe, m.red, path.map(([z,h,u]) => edge(z,h+10,u+0.5)), 4.1, 8)
+    line(stripe, finish, path.map(([z,h,u]) => edge(z,h+10,u+0.5)), 4.1, 8)
   }
 }
 
@@ -600,11 +766,15 @@ export function addNose(k) {
     color: 0x334551, metalness: .22, roughness: .08, side: T.DoubleSide,
     transparent: true, opacity: .145, depthWrite: false, envMapIntensity: 1.65,
   })
+  const tripleLens = tripleCover(lens)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'Right' : 'Left'
     outlets(nose, s, side)
     headlamp(k, s, side, lens)
-    showHeadlamp(k, s, side, light)
+    amberHeadlamp(k, s, side, light)
+    quadHeadlamp(k, s, side, light, lens)
+    lexusHeadlamp(k, s, side, light, tripleLens)
+    fogInsert(k, s, side)
     canards(nose, s, side)
   }
 }

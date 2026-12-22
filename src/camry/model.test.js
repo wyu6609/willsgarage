@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { createCamry, installed, inSection, poseCamry, replacements } from './model.js'
-import { modIds, stock, presets, showBuild, sections } from './config.js'
+import { modIds, stock, presets, showBuild, sections, mods, lampSlot, lampSets, toggleMod } from './config.js'
 import { createGuide } from './guide.js'
 import { createFrame } from './framing.js'
 import { transition } from './motion.js'
@@ -201,5 +201,78 @@ test('part framing keeps all visible bounds in view on phones, split panels and 
         }
       }
     }
+  }
+})
+
+test('every headlight and taillight replacement takes one service cycle with no factory flash', () => {
+  for (const [slot, variants] of Object.entries(lampSets)) {
+    for (const from of variants) for (const to of variants.filter(id => id !== from)) {
+      const start = toggleMod(stock, from), target = toggleMod(start, to)
+      const advance = transition(start)
+      const duration = mods[from].seconds
+      for (let i = 0; i <= 20; i++) {
+        const { active, current } = advance(target, i ? duration / 20 : 0)
+        poseCamry(model, current, { install: active })
+        const shown = new Set(model.parts.filter(p => p.visible && lampSlot(p.userData.section) === slot)
+          .map(p => p.userData.section))
+        assert.deepEqual([...shown], i === 10 ? [] : [i < 10 ? from : to])
+        const front = slot === 'frontLamps'
+        const pods = front && (i < 10 ? from : to) !== 'amberFront'
+        if (i !== 10) assert.equal(part('fogPods').visible, pods)
+        if (front && ![from, to].includes('amberFront')) assert.ok(part('fogPods').visible)
+      }
+      assert.deepEqual(advance(target, .001), { current: target, active: null, running: false })
+    }
+  }
+})
+
+test('a third choice redirects the hidden lamps on either half of the install and skip restores the right trim', () => {
+  for (const t of [.26, .74]) {
+    const advance = transition(showBuild)
+    const quad = toggleMod(showBuild, 'showFront')
+    const amber = toggleMod(showBuild, 'amberFront')
+    const duration = mods.lexusFront.seconds
+    advance(quad, duration * t)
+    const state = advance(amber, 0)
+    poseCamry(model, state.current, { install: state.active })
+    assert.equal(part('lexusFront').visible, t < .5)
+    assert.equal(part('showFront').visible, t > .5)
+    assert.equal(part('amberFront').visible, false)
+    assert.equal(part('frontLamps').visible, false)
+    const next = advance(amber, .5 * duration)
+    poseCamry(model, next.current, { install: next.active })
+    assert.equal(part('amberFront').visible, true)
+    assert.equal(part('lexusFront').visible || part('showFront').visible, false)
+    assert.equal(part('fogPods').visible, false)
+    assert.ok(model.trim.color.equals(model.m.red.color))
+    const crystal = toggleMod(quad, 'clearRear')
+    poseCamry(model, advance(crystal, 0, true).current)
+    assert.ok(model.trim.color.equals(model.m.gloss.color))
+    assert.ok(model.insert.color.equals(model.m.gloss.color))
+    poseCamry(model, advance(showBuild, 0, true).current)
+    assert.ok(model.insert.color.equals(model.silver))
+    assert.equal(part('lexusFront').visible, true)
+    assert.equal(part('fogPods').visible, true)
+  }
+})
+
+test('both triple-beam covers share one fitted emission mask and dim with the lamp switch', () => {
+  const shells = model.parts.filter(p => p.userData.section === 'lexusFront')
+    .map(g => g.children.find(m => m.material.transparent))
+  assert.equal(shells.length, 2)
+  const cover = shells[0].material
+  assert.equal(shells[1].material, cover)
+  assert.ok(cover.emissiveMap?.isDataTexture)
+  const { data, width } = cover.emissiveMap.image
+  assert.ok(data[4 * (17 * width + 54)] > 200)
+  assert.ok(data[0] < 4)
+  for (const { geometry } of shells) {
+    const { uv, position } = geometry.attributes
+    assert.equal(uv.count, position.count)
+    assert.ok(uv.array.every(v => v >= 0 && v <= 1))
+  }
+  for (const lights of [0, .5, 1]) {
+    poseCamry(model, showBuild, { lights })
+    assert.equal(cover.emissiveIntensity, lights * cover.userData.glow)
   }
 })

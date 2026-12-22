@@ -19,7 +19,8 @@ export function CamryDetails({ build, preset, odo }) {
         <ChevronRight className="caret" size={18} aria-hidden="true" />
       </summary>
       <Facts items={[['Gloss paint', paint], ['Ride height', build.lowered ? '22 mm lower' : 'Factory'],
-        ...active.map(id => [mods[id].name, mods[id].detail])]} />
+        ...active.map(id => [mods[id].name, id === 'quad' && build.clearRear
+          ? 'Polished tips · gloss black diffuser' : mods[id].detail])]} />
     </details>
     <dl className="spec-readings">
       <div><dt>Odometer</dt><dd>{odo.miles == null ? 'Unset' : <>{fmt(odo.miles)} <span>mi</span></>}</dd></div>

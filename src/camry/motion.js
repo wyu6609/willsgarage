@@ -1,4 +1,4 @@
-import { modIds, mods } from './config.js'
+import { modIds, mods, lampSlot, lampId, fitLamp } from './config.js'
 
 export function transition(build) {
   // Reconcile against the latest requested build at each step. A user can
@@ -14,15 +14,28 @@ export function transition(build) {
     } else {
       if (!active && changed.length) {
         const key = changed[0]
-        active = { key, t: Number(current[key]) }
+        const slot = lampSlot(key)
+        active = slot
+          ? { slot, from: lampId(current, slot), to: lampId(target, slot), key, t: 0 }
+          : { key, t: Number(current[key]) }
       }
       if (active) {
-        const { key } = active
-        const duration = mods[key].seconds * (changed.length > 1 ? .64 : 1)
-        const direction = target[key] ? 1 : -1
-        active.t += direction * seconds / duration
-        if (direction === 1 ? active.t >= 1 : active.t <= 0) {
-          current[key] = target[key]
+        const { slot, key } = active
+        const choice = slot && lampId(target, slot)
+        // One physical swap even when both options are aftermarket. If the
+        // user picks a third lens, redirect only the currently hidden end.
+        if (slot && choice !== active.from && choice !== active.to) {
+          if (active.t < .5) active.to = choice
+          else active.from = choice
+        }
+        const queue = changed.some(id => slot ? lampSlot(id) !== slot : id !== key)
+        const duration = mods[key].seconds * (queue ? .64 : 1)
+        const forward = slot ? choice === active.to : target[key]
+        active.t += (forward ? 1 : -1) * seconds / duration
+        if (slot) active.forward = forward
+        if (forward ? active.t >= 1 : active.t <= 0) {
+          if (slot) fitLamp(current, slot, choice)
+          else current[key] = target[key]
           active = null
         }
       }
@@ -39,18 +52,18 @@ const stages = {
     [.6, 'Fitting suspension'], [.7, 'Refitting wheels'], [.9, 'Starting wheel nuts'], [1, 'Settling the suspension']],
   quad: [[.14, 'Raising the car'], [.27, 'Releasing flanges'], [.5, 'Removing mufflers'],
     [.75, 'Fitting mufflers'], [.86, 'Securing flanges'], [1, 'Lowering the car']],
-  showFront: [[.15, 'Opening hood'], [.28, 'Moving bumper clear'], [.5, 'Removing headlamps'],
+  frontLamps: [[.15, 'Opening hood'], [.28, 'Moving bumper clear'], [.5, 'Removing headlamps'],
     [.72, 'Fitting headlamps'], [.86, 'Refitting bumper'], [1, 'Closing hood']],
   coldAir: [[.18, 'Opening hood'], [.5, 'Removing intake'], [.82, 'Fitting intake'], [1, 'Closing hood']],
-  showRear: [[.5, 'Removing taillights'], [1, 'Fitting taillights']],
+  rearLamps: [[.5, 'Removing taillights'], [1, 'Fitting taillights']],
   lip: [[.5, 'Removing spoiler'], [1, 'Fitting spoiler']],
 }
 export function serviceLabel(active, target, openHood = false) {
   if (!active) return ''
   const { key, t } = active
-  const fitting = target[key]
+  const fitting = active.forward ?? target[key]
   const progress = fitting ? t : 1 - t
-  const phase = stages[key]?.find(([end]) => progress <= end)?.[1]
+  const phase = stages[lampSlot(key) || key]?.find(([end]) => progress <= end)?.[1]
   if (phase && !(openHood && phase.endsWith('hood'))) return phase
   if (key === 'burble') return fitting ? 'Burbles on' : 'Burbles off'
   return (fitting ? 'Fitting ' : 'Removing ') + mods[key].name.toLowerCase()

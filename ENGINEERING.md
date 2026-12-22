@@ -4,6 +4,25 @@ December 21, 2026 · One-hour iteration · [Live showroom](https://wyu6609.githu
 
 The garage now supports a second vehicle. A new visitor sees a Wind Chill Pearl Camry with the lighting and rear treatment from the supplied examples. **Blackout** shows the dark alternative. Select **Factory** for the stock TRD comparison. The owner can mix parts, save a build, inspect its assemblies and return to Pearl without mixing the two configurations.
 
+## Camry lighting and rear trim revision
+
+Choose **Show** for the white car with three blue-edged projectors behind each continuous running light. A shared 128 by 48 emission map reproduces blue light inside the lens without a post-processing pass. **Pearl TRD** combines the same lights with a pedestal wing and dual exhaust. **Crystal** pairs the four-hook front lights with clear rear lenses. **Blackout** keeps amber running lights. A saved custom car with the original amber projectors retains them. The default Show car updates to the new headlights.
+
+Each end accepts a single lamp set. Swaps move the fitted set straight to the requested replacement, including with an interrupted installation. During front service the lower pods stay with the bumper when both kits use them. During trunk motion the inner lenses ride on the deck, and the outer lenses stay on the quarter panels. The quad exhaust uses a dark diffuser with the clear lamps and satin silver otherwise.
+
+The supplied reference photos informed the wing tips, tapered duckbill ends, lower corner duct shape, LED outlines and rear extensions. [Triple-beam housing](https://www.partrequest.com/auto-parts-detail/lexus-style-headlights-pair-for-2018-2023-toyota-374812402817), [quad kit](https://www.kravenmotorsports.com/products/2018-2024-camry-8-lens-quad-beam-led-headlights), [smoked lights](https://tt-abc.com/products/2018-2022-toyota-camry-led-tail-lights-lexus-style) and [clear lights](https://invokeconcepts.com/shop/headlights-lighting/tail-lights/2018-24-toyota-camry-clear-led-tail-lights/) provide additional visual reference. Lens curvature, projector optics, output and mount details are approximations.
+
+All 702 tests passed. Verification covered mirrored projector visibility, emission on both lenses, the wire plug locations, changes of direction during a swap, clearances during muffler removal, and saved configurations. Browser checks covered mobile and desktop widths and the Lights inspection.
+
+| Preset | Assemblies | Visible triangles | Parked meshes | Visible geometry MB |
+| --- | ---: | ---: | ---: | ---: |
+| Factory | 209 | 283,510 | 188 | 9.71 |
+| Show | 213 | 286,006 | 185 | 9.79 |
+| Pearl TRD | 209 | 279,818 | 179 | 9.62 |
+| Crystal | 213 | 287,982 | 179 | 9.85 |
+
+Local CPU setup took 712 ms on the first run and a median 464 ms over seven warm runs. These counts exclude texture memory and studio rendering. Frame rates on physical phones remain unmeasured. The production build retains size warnings for shared Three.js and the deferred scene.
+
 ## Shared garage and TRD body revision
 
 **Using the update.** Use the header switch on Overview. Both cars now use the same header, model heading, camera tools, workshop, navigation, mileage and service layout. The Camry has Rev V6 in the position of Pearl's Drive control. Logs, readings and saved builds stay separate. For the new rear, choose **Exterior > Rear ¾** or **Rear**. Compare **Accessories > Presets > Factory** with **Show**. Choose **Exploded view > Chassis** for the underbody.
