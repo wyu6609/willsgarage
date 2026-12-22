@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Pearl Garage",
-  "short_name": "Pearl",
-  "description": "Pearl's Toyota RAV4 Hybrid service log and 360° viewer.",
+  "name": "Will’s Garage",
+  "short_name": "Will’s Garage",
+  "description": "Camry TRD and RAV4 Hybrid 3D garage.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

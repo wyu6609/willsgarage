@@ -46,14 +46,18 @@ test('front assembly fits XV70 body and matches both fender seams', () => {
   assert.ok(matches > 10)
 })
 
-test('one-piece bumper leaves a through-opening for the removable lower grille', () => {
+test('one-piece bumper leaves a through-opening for the lower grille, lamps and air curtains', () => {
   const cover = root.getObjectByName('Sculpted front bumper cover')
   const duct = root.getObjectByName('Lower grille air duct')
-  const ray = y => new T.Raycaster(new T.Vector3(-3, y, 0), new T.Vector3(1, 0, 0))
+  const ray = (y, z = 0) => new T.Raycaster(new T.Vector3(-3, y, z), new T.Vector3(1, 0, 0))
   assert.ok(ray(.185).intersectObject(cover, true).length)
   assert.equal(ray(.35).intersectObject(cover, true).length, 0)
   assert.ok(ray(.35).intersectObject(duct, true).length)
   assert.ok(ray(.57).intersectObject(cover, true).length)
+  for (const s of [-1, 1]) {
+    assert.equal(ray(.66, s * .52).intersectObject(cover, true).length, 0)
+    assert.equal(ray(.4, s * .6).intersectObject(cover, true).length, 0)
+  }
 })
 
 // Check the first visible surface, catching lights accidentally buried inside
@@ -80,5 +84,15 @@ test('stock lamps and show lamps have independent optics and power channels', ()
     assert.equal(seen(s * .49, .284, true), amber)
     assert.notEqual(seen(s * .53, .243, false), amber)
     assert.notEqual(seen(s * .49, .284, false), amber)
+  }
+})
+
+test('bumper detachment carries the grille markers but leaves headlamps mounted', () => {
+  const markers = root.children.filter(g => g.name.endsWith('grille marker LEDs'))
+  assert.equal(markers.length, 2)
+  for (const g of root.children) {
+    const lamp = ['frontLamps', 'showFront'].includes(g.userData.section)
+    const attached = g !== hood && (!lamp || markers.includes(g))
+    assert.equal(Boolean(g.userData.fascia), attached, g.name)
   }
 })

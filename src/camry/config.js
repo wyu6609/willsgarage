@@ -6,8 +6,9 @@ export const colors = [
 ]
 export const mods = {
   burble: { name: 'Overrun burbles', detail: 'Sound effect on throttle lift', seconds: .65, angle: 2.53 },
-  showFront: { name: 'Projector headlights', detail: 'Smoked lenses · amber DRLs', seconds: 2.6, angle: .51 },
+  showFront: { name: 'Projector headlights', detail: 'Smoked lenses · amber DRLs', seconds: 3.85, angle: .51 },
   showRear: { name: 'LED taillights', detail: 'Smoked three-bar clusters', seconds: 2.4, angle: 2.72 },
+  roofLip: { name: 'Rear window spoiler', detail: 'Gloss black roof lip', seconds: 1.7, angle: 2.42 },
   lip: { name: 'Duckbill spoiler', detail: 'Paint-matched trunk lip', seconds: 2.1, angle: 2.34 },
   quad: { name: 'Quad exhaust', detail: 'Polished tips · silver diffuser', seconds: 3.6, angle: 2.76 },
   bronze: { name: 'Bronze wheels', detail: '19-inch six-spoke alloys', seconds: 3.2, angle: 1.08 },
@@ -25,13 +26,13 @@ export const sections = {
 }
 export const family = {
   showFront: 'lights', frontLamps: 'lights', showRear: 'lights', rearLamps: 'lights',
-  wing: 'aero', lip: 'aero', pipes: 'chassis', quad: 'chassis',
+  wing: 'aero', lip: 'aero', roofLip: 'aero', pipes: 'chassis', quad: 'chassis',
   struts: 'wheels', coilovers: 'wheels',
   glass: 'body', doors: 'body', bronze: 'wheels', brakes: 'wheels',
   canards: 'aero', spats: 'aero', visors: 'aero', intake: 'engine', coldAir: 'engine' }
 export const stock = { paint: colors[0][1], ...Object.fromEntries(modIds.map(id => [id, false])) }
 export const showBuild = { ...stock, paint: colors[1][1], lowered: true, showFront: true, showRear: true,
-  lip: true, quad: true, spats: true, tint: true, burble: true }
+  lip: true, roofLip: true, quad: true, spats: true, tint: true, burble: true }
 export const presets = [
   ['Factory', stock],
   ['Show', showBuild],

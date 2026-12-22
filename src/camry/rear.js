@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { rearWindow } from './shell.js'
 
 // Local coordinates are in metres. u increases towards the driver's side.
 // Above the bumper the centre of the skin belongs to the moving decklid.
@@ -146,9 +147,9 @@ function deck(group, m) {
   const release = new THREE.MeshStandardMaterial({
     color: 0xd0e3be, emissive: 0x334223, roughness: .51,
   })
-  block(lid, m.black, [2.323, .546, 0], [.039, .050, .063], .006)
-  block(lid, release, [2.280, .561, 0], [.017, .034, .009], .003)
-  block(lid, release, [2.280, .549, 0], [.018, .011, .050], .003)
+  block(lid, m.black, [2.323, .546, 0], [.039, .050, .063])
+  block(lid, release, [2.280, .561, 0], [.017, .034, .009])
+  block(lid, release, [2.280, .549, 0], [.018, .011, .050])
   block(lid, m.black, [2.303, .574, 0], [.043, .018, .034])
   for (const x of [1.695, 1.97, 2.247]) {
     for (const z of [-.388, 0, .388]) {
@@ -164,13 +165,13 @@ function deck(group, m) {
   block(bay, m.interior, [1.555, .681, 0], [.097, .552, 1.20])
   block(bay, m.black, [1.606, .89, 0], [.026, .043, .142], .01)
   const lamp = new THREE.MeshStandardMaterial({color: 0xf3e7c2, emissive: 0xf5c591, emissiveIntensity: .8})
-  block(bay, lamp, [1.619, .89, 0], [.007, .024, .106], .003)
+  block(bay, lamp, [1.619, .89, 0], [.007, .024, .106])
   block(bay, m.black, [2.325, .463, 0], [.094, .079, 1.156], .008)
   block(bay, m.interior, [2.356, .495, 0], [.067, .02, .902], .006)
   for (const side of sides) {
     block(bay, m.interior, [1.903, .68, side * .601], [.827, .495, .062], .018)
-    block(bay, m.interior, [1.61, .659, side * .208], [.012, .361, .317], .005)
-    block(bay, m.black, [1.617, .657, side * .208], [.006, .346, .301], .003)
+    block(bay, m.interior, [1.61, .659, side * .208], [.012, .361, .317])
+    block(bay, m.black, [1.617, .657, side * .208], [.006, .346, .301])
     line(bay, m.black, [[1.57, .438, side*.389], [1.83, .438, side*.397],
       [2.056, .438, side*.49], [2.13, .438, side*.45], [2.281, .438, side*.442]], .004)
     block(bay, m.interior, [1.625, .515, side * .525], [.45, .195, .136], .05)
@@ -333,7 +334,7 @@ function trim(lid, m) {
   script(lid, m.gloss, 'CAMRY', (u, v) => skin(-u, .758 + v, .005), .042, .017, .087, .005)
   script(lid, m.red, 'TRD', (u, v) => lidSkin(-.431 - u, .588 + v, .006), .031, .021, .037, .0055)
   const oval = (w, h, y, r) => {
-    const pts = samples(26, 0, Math.PI * 2).slice(1).map(a => [
+    const pts = samples(22, 0, Math.PI * 2).slice(1).map(a => [
       2.422 - (y + h * Math.sin(a) - .832) * .62, y + h * Math.sin(a), w * Math.cos(a),
     ])
     line(lid, m.gloss, pts, r, true)
@@ -412,6 +413,37 @@ function wing(group, m) {
   for (const side of sides) {
     patch(lip, m.paint, profile, [0, 1], (p, fade) =>
       contour(p.map((n, j) => mix(n, j ? .012 : -.034, .99 * fade)), side * (.598 + .004 * fade)))
+  }
+}
+
+// Independent upper-glass lip. The contact patch follows the heated glass
+// inside its rubber seal. The 66.7 mm chord arches to a 31.75 mm trailing edge.
+// https://spoilerking.com/products/toyota-camry-2018-present-rear-window-roof-spoiler-284r
+// https://hirevsports.com/products/camry-roof-spoiler-v2
+function roofLip(group, m) {
+  const visor = group('Gloss black rear window spoiler', 'roofLip', [.79, 1.49, 0])
+  const span = samples(26, -.947, .947)
+  const profile = [
+    [0, .002], [.023, .006], [.065, .009], [.18, .0125], [.40, .018],
+    [.71, .026], [.934, .03175], [.994, .03125], [1, .028], [.969, .025],
+    [.788, .020], [.636, .012], [.558, .004], [.51, .0015],
+    [.30, .0015], [.065, .0015], [0, .002],
+  ]
+  function point([f, h], u) {
+    const end = clamp((Math.abs(u) - .868) / .079)
+    const notch = 1 - clamp((Math.abs(u) - .14) / .21)
+    const base = .013 + .013 * end ** 2
+    const chord = .066675 * (1 - .30 * end ** 2 - .078 * notch)
+    const a = new THREE.Vector3(...rearWindow(u, base))
+    const tangent = new THREE.Vector3(...rearWindow(u, base + .001)).sub(a).multiplyScalar(1000)
+    const p = rearWindow(u, base + f * chord / tangent.length())
+    p[1] += h * (1 - .46 * end ** 2 - .16 * notch)
+    return p
+  }
+  patch(visor, m.gloss, profile, span, point)
+  for (const side of sides) {
+    patch(visor, m.gloss, profile, [0, .85, 1], ([f, h], t) =>
+      point([mix(f, .3, .995 * t), mix(h, .012, .995 * t)], side * (.947 + .011 * t)))
   }
 }
 
@@ -621,6 +653,7 @@ export function addRear({group, m}) {
   lights(group, m, false)
   lights(group, m, true)
   wing(group, m)
+  roofLip(group, m)
   bumper(group, m)
   mufflers(group, m, 1.665, .229, .412)
   exhaust(group, m)

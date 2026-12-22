@@ -1,0 +1,273 @@
+import * as T from 'three'
+import { studioMap, studioGrid, groundShadow } from '../studio.js'
+import { createLift } from './lift.js'
+import { createCamry, poseCamry, smooth } from './model.js'
+import { mods } from './config.js'
+import { revDuration, revRpm } from './audio.js'
+import { camryDriverEye, camryDriverTarget, updateTach } from './cabin.js'
+import { approach, limit, nearerAngle, transition, views, distanceFor } from './motion.js'
+
+export function mountCamry(canvas, initial, events) {
+  const model = createCamry()
+  const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' })
+  renderer.toneMapping = T.NeutralToneMapping
+  renderer.toneMappingExposure = .93
+  const scene = new T.Scene()
+  model.lift = createLift()
+  scene.add(model.lift.root)
+  const camera = new T.PerspectiveCamera(19, 1, .025, 160)
+  camera.layers.enable(1)
+  const env = studioMap()
+  const pmrem = new T.PMREMGenerator(renderer)
+  const illumination = pmrem.fromEquirectangular(env)
+  scene.environment = illumination.texture
+  scene.environmentIntensity = .81
+  env.dispose()
+  pmrem.dispose()
+  scene.add(model.root, new T.HemisphereLight(0xf4f6ff, 0xd5d1cb, .51))
+  for (const s of [-1, 1]) {
+    const key = new T.DirectionalLight(0xfffcf8, .89)
+    key.position.set(-4 * s, 4.35, 9 * s)
+    scene.add(key)
+  }
+  const grid = studioGrid(1), shadow = groundShadow()
+  shadow.scale.x = 1.05
+  scene.add(grid, shadow)
+  const ray = new T.Raycaster(), pointer = new T.Vector2()
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const advance = transition(initial.build)
+  const bounds = new T.Box3(), box = new T.Box3()
+  const center = new T.Vector3(), half = new T.Vector3()
+  const target = new T.Vector3(), eye = new T.Vector3(...camryDriverEye)
+  const cabinTarget = new T.Vector3(...camryDriverTarget)
+  const ctrl = new AbortController()
+  const listen = (el, key, fn, opts) => el.addEventListener(key, fn, { signal: ctrl.signal, ...opts })
+  const hinges = {}, fingers = new Map()
+  let state = initial, frame = 0, last = 0, first = true, alive = true
+  let [angle, elevation] = views[state.inspecting ? 'inspection' : 'front']
+  let wantAngle = angle, wantElevation = elevation, zoom = 1, wantZoom = 1
+  let amount = 0, lights = +state.lights, radius = 0
+  let revStart = null
+  let working = '', dragged = false, selection = '', highlights = []
+  const wake = () => {
+    if (!frame && alive && !document.hidden) frame = requestAnimationFrame(paint)
+  }
+  function view(name) {
+    const [a, e] = views[name]
+    wantAngle = nearerAngle(angle, a)
+    wantElevation = e
+    wantZoom = 1
+    wake()
+  }
+  function highlight(name) {
+    if (name === selection) return
+    for (const [mesh, original] of highlights) {
+      mesh.material.dispose()
+      mesh.material = original
+    }
+    highlights = []
+    selection = name
+    const part = model.parts.find(p => p.name === name)
+    if (part) for (const mesh of part.children) {
+      highlights.push([mesh, mesh.material])
+      mesh.material = mesh.material.clone()
+      if (mesh.material.emissive) {
+        mesh.material.emissive.set(0xd81223)
+        mesh.material.emissiveIntensity = .52
+      }
+    }
+  }
+  function size() {
+    const w = Math.max(canvas.clientWidth, 1), h = Math.max(canvas.clientHeight, 1)
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2600000 / (w * h)))
+    renderer.setPixelRatio(dpr)
+    grid.material.uniforms.pixelRatio.value = dpr
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    first = true
+    wake()
+  }
+  function paint(now) {
+    frame = 0
+    const dt = Math.max(.001, Math.min((now - last) * .001, .067))
+    last = now
+    const { build, instant, inspecting, focus, selected, spin, cabin } = state
+    const step = motion.matches ? 1 : 1 - Math.exp(-dt * 10)
+    const { current, active, running } = advance(build, dt, instant || inspecting || motion.matches)
+    const task = active?.key || ''
+    if (task !== working) {
+      working = task
+      events.install(task)
+      if (task && !cabin) {
+        wantAngle = nearerAngle(angle, mods[task].angle)
+        wantElevation = task === 'coldAir' ? .52 : task === 'quad' ? .08 : .18
+        wantZoom = 1
+      }
+    }
+    if (spin && !cabin && !working && !fingers.size) wantAngle += dt * .245
+    angle = approach(angle, wantAngle, step)
+    elevation = approach(elevation, wantElevation, step)
+    zoom = approach(zoom, wantZoom, step)
+    const exp = inspecting ? state.amount : 0
+    amount = approach(amount, exp, step)
+    lights = approach(lights, +state.lights, step)
+    let moving = false
+    for (const name in state.open) {
+      const end = inspecting ? 0 : +state.open[name]
+      hinges[name] = approach(hinges[name] || 0, end, step * (motion.matches ? 1 : .78))
+      if (hinges[name] !== end) moving = true
+    }
+    highlight(selected)
+    poseCamry(model, current, { explosion: amount, focus: inspecting ? focus : 'all',
+      hinges, lights, install: active, selected })
+    if (revStart !== null && !selected) {
+      const seconds = (now - revStart) / 1000
+      updateTach(model, revRpm(Math.min(revDuration, seconds)))
+      if (seconds >= revDuration) revStart = null
+      else if (cabin) moving = true
+    }
+    grid.material.uniforms.strength.value = 1 - amount
+    grid.visible = !cabin && amount < 1
+    shadow.visible = !cabin && (!inspecting || focus === 'all')
+    shadow.material.opacity = (1 - amount) * (task === 'quad' ? .53 : 1)
+    if (cabin) {
+      camera.fov = (camera.aspect < 1 ? 90 : 74) / zoom
+      camera.position.copy(eye)
+      camera.position.y -= build.lowered ? .022 : 0
+      cabinTarget.z = camera.aspect < 1 ? .34 : camryDriverTarget[2]
+      target.copy(cabinTarget).sub(eye)
+      target.applyAxisAngle(new T.Vector3(0, 0, 1), -elevation)
+      target.applyAxisAngle(new T.Vector3(0, 1, 0), angle)
+      camera.lookAt(target.add(camera.position))
+    } else {
+      camera.fov = 19
+      bounds.makeEmpty()
+      for (const part of model.parts) if (part.visible) {
+        part.updateMatrix()
+        bounds.union(box.copy(part.userData.bounds).applyMatrix4(part.matrix))
+      }
+      if (bounds.isEmpty()) bounds.setFromCenterAndSize(center.set(0, .7, 0), half.set(5, 1.4, 2))
+      bounds.getCenter(center)
+      bounds.getSize(half).multiplyScalar(.5)
+      if (model.lift.root.visible) {
+        bounds.expandByObject(model.lift.root)
+        bounds.getCenter(center)
+        bounds.getSize(half).multiplyScalar(.5)
+      }
+      const fit = distanceFor(half, angle, elevation, camera.aspect, camera.fov)
+      // Keep framing stable while components leave the mounting plane.
+      const margin = inspecting ? 1.08 : camera.aspect < 1 ? .981 : .976
+      const goal = fit * margin / zoom
+      radius = first ? goal : approach(radius, goal, step, .005)
+      target.lerp(center, first ? 1 : step)
+      if (target.distanceToSquared(center) < .000001) target.copy(center)
+      if (target.distanceToSquared(center) > 0 || radius !== goal) moving = true
+      camera.position.set(-Math.cos(angle) * Math.cos(elevation), Math.sin(elevation),
+        Math.sin(angle) * Math.cos(elevation)).multiplyScalar(radius).add(target)
+      camera.lookAt(target)
+    }
+    camera.updateProjectionMatrix()
+    renderer.render(scene, camera)
+    if (first) events.ready()
+    first = false
+    if (moving || running || spin || angle !== wantAngle || elevation !== wantElevation ||
+      zoom !== wantZoom || lights !== +state.lights || exp !== amount) wake()
+  }
+  function pick(e) {
+    const r = canvas.getBoundingClientRect()
+    pointer.set((e.clientX - r.left) * 2 / r.width - 1, 1 - (e.clientY - r.top) * 2 / r.height)
+    ray.setFromCamera(pointer, camera)
+    const hits = ray.intersectObjects(model.parts.filter(p => p.visible), true)
+    const part = hits[0]?.object.parent
+    if (state.inspecting) events.select(part?.name || '')
+    else if (part?.userData.pivot) events.toggle(part.userData.pivot.id)
+  }
+  function turn(dx, dy) {
+    const rate = Math.PI * 1.15 / Math.max(340, canvas.clientWidth)
+    wantAngle -= dx * rate
+    wantElevation = limit(wantElevation + dy * rate, state.cabin ? -.82 : state.inspecting ? -1.45 : .025, 1.54)
+    wake()
+  }
+  function scale(factor) {
+    wantZoom = limit(wantZoom * factor, state.cabin ? .82 : .6, state.cabin ? 1.75 : 4.5)
+    wake()
+  }
+  const span = () => {
+    const [a, b] = fingers.values()
+    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+  }
+  listen(canvas, 'pointerdown', e => {
+    if (e.button !== 0) return
+    canvas.setPointerCapture(e.pointerId)
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    dragged = fingers.size > 1
+    if (state.spin) events.stop()
+  })
+  listen(canvas, 'pointermove', e => {
+    const prev = fingers.get(e.pointerId)
+    if (!prev) return
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y
+    if (!dragged && Math.hypot(dx, dy) < 4) return
+    dragged = true
+    const old = fingers.size === 2 ? span() : 0
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (old) scale(span() / old)
+    else turn(dx, dy)
+  })
+  listen(canvas, 'pointerup', e => {
+    if (fingers.delete(e.pointerId) && !dragged) pick(e)
+  })
+  listen(canvas, 'lostpointercapture', e => fingers.delete(e.pointerId))
+  listen(canvas, 'wheel', e => {
+    e.preventDefault()
+    scale(Math.exp(-e.deltaY * .0012))
+  }, { passive: false })
+  listen(canvas, 'keydown', e => {
+    const dir = { ArrowLeft: [-36, 0], ArrowRight: [36, 0], ArrowDown: [0, -36], ArrowUp: [0, 36] }
+    if (dir[e.key]) turn(...dir[e.key])
+    else if (e.key === '+' || e.key === '=') scale(1.15)
+    else if (e.key === '-') scale(1 / 1.15)
+    else return
+    e.preventDefault()
+  })
+  listen(document, 'visibilitychange', wake)
+  listen(canvas, 'webglcontextlost', e => { e.preventDefault(); events.error() })
+  const observer = new ResizeObserver(size)
+  observer.observe(canvas)
+  size()
+  return {
+    view, scale,
+    rev() { revStart = performance.now(); wake() },
+    update(next) {
+      if (next.cabin !== state.cabin || next.inspecting !== state.inspecting) {
+        view(next.cabin ? 'cabin' : next.inspecting ? 'inspection' : 'front')
+        if (next.cabin || state.cabin) {
+          angle = wantAngle
+          elevation = wantElevation
+          zoom = 1
+          first = true
+        }
+      } else if (next.focus !== state.focus) wantZoom = 1
+      state = next
+      wake()
+    },
+    dispose() {
+      alive = false
+      ctrl.abort()
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      highlight('')
+      model.lift.dispose()
+      model.dispose()
+      for (const mesh of [shadow, grid]) {
+        mesh.geometry.dispose()
+        mesh.material.map?.dispose()
+        mesh.material.dispose()
+      }
+      illumination.dispose()
+      renderer.dispose()
+      if (!canvas.isConnected) renderer.forceContextLoss()
+    },
+  }
+}

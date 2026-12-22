@@ -1,0 +1,119 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { createCamry, installed, poseCamry, replacements } from './model.js'
+import { modIds, stock, presets, showBuild, sections } from './config.js'
+import { transition, distanceFor } from './motion.js'
+
+const model = createCamry()
+const part = section => model.parts.find(p => p.userData.section === section)
+const shape = () => model.parts.filter(p => p.visible).map(p => {
+  p.updateMatrix()
+  return [p.name, ...p.matrix.elements.map(x => Math.round(x * 1e6))]
+})
+test.after(() => model.dispose())
+
+test('Camry assemblies are independently selectable, finite and correctly categorized', () => {
+  assert.ok(model.parts.length >= 125)
+  assert.equal(new Set(model.parts.map(p => p.name)).size, model.parts.length)
+  for (const p of model.parts) {
+    assert.ok(p.userData.family in sections, p.name)
+    assert.ok(p.children.length > 0)
+    for (const mesh of p.children) {
+      const { geometry, material } = mesh
+      assert.ok(material?.isMaterial && geometry.index.count > 0, p.name)
+      assert.ok(geometry.index.count % 3 === 0)
+      for (const attr of Object.values(geometry.attributes)) assert.ok(attr.array.every(Number.isFinite), p.name)
+    }
+  }
+})
+
+test('presets and custom builds only expose installed components during inspection', () => {
+  for (const build of [...presets.map(([, b]) => b), { ...stock, coldAir: true, lowered: true, bronze: true }]) {
+    for (const focus of Object.keys(sections)) {
+      poseCamry(model, build, { focus, explosion: 1 })
+      assert.ok(model.parts.some(p => p.visible))
+      for (const p of model.parts) {
+        const { family, section } = p.userData
+        assert.equal(p.visible, installed(section, build) && (focus === 'all' || focus === family), p.name)
+      }
+    }
+    poseCamry(model, build)
+    for (const [base, key] of Object.entries(replacements)) {
+      assert.equal(part(base).visible, !build[key])
+      assert.equal(part(key === 'lowered' ? 'coilovers' : key).visible, build[key])
+    }
+  }
+})
+
+test('every reversible install meets its exact start and finish poses', () => {
+  for (const key of modIds) {
+    const end = { ...stock, [key]: true }
+    for (const [t, expected] of [[0, stock], [1, end]]) {
+      poseCamry(model, expected)
+      const final = shape()
+      poseCamry(model, stock, { install: { key, t } })
+      assert.deepEqual(shape(), final, key + ' at ' + t)
+      poseCamry(model, end, { install: { key, t } })
+      assert.deepEqual(shape(), final, key + ' in reverse')
+    }
+  }
+})
+
+test('queue handles reversal, new targets during a preset, skip and returning to factory', () => {
+  const tick = transition(stock)
+  const bronze = { ...stock, bronze: true }
+  let state = tick(bronze, .3)
+  assert.equal(state.active.key, 'bronze')
+  const progress = state.active.t
+  state = tick(stock, .15)
+  assert.ok(state.active.t < progress)
+  assert.deepEqual(tick(stock, .3).current, stock)
+  for (let i = 0; i < 50; i++) state = tick(showBuild, .016)
+  assert.ok(state.running)
+  assert.deepEqual(tick(bronze, 0, true), { current: bronze, active: null, running: false })
+  for (const [, target] of presets) {
+    for (let i = 0; i < 2600; i++) {
+      state = tick(target, .016)
+      if (!state.running) break
+    }
+    assert.equal(state.running, false)
+    assert.deepEqual(state.current, target)
+  }
+})
+
+test('hinged parts, lighting, ride height and intake all reset deterministically', () => {
+  poseCamry(model, showBuild, { lights: 0 })
+  const closed = shape()
+  assert.ok(model.lamps.length >= 4 && model.lamps.every(m => !m.emissiveIntensity))
+  const hinges = Object.fromEntries(['hood', 'trunk', 'frontLeft', 'frontRight', 'rearLeft', 'rearRight'].map(k => [k, 1]))
+  poseCamry(model, showBuild, { hinges })
+  assert.ok(model.lamps.every(m => m.emissiveIntensity > 0))
+  for (const key in hinges) {
+    const opened = model.parts.filter(p => p.visible && p.userData.pivot?.id === key)
+    assert.ok(opened.length)
+    assert.ok(opened.every(p => Math.abs(p.rotation[p.userData.pivot.axis]) > .9))
+  }
+  poseCamry(model, showBuild, { install: { key: 'coldAir', t: .44 } })
+  assert.ok(model.parts.some(p => p.userData.pivot?.id === 'hood' && p.rotation.z < -.9))
+  poseCamry(model, showBuild)
+  assert.deepEqual(shape(), closed)
+  assert.equal(part('wheels').position.y, 0)
+  for (const p of model.parts.filter(p => p.visible && p.userData.section === 'body'))
+    assert.ok(Math.abs(p.position.y - p.userData.base.y + .022) < 1e-8, p.name)
+})
+
+test('perspective fit contains all corners at phone and desktop aspect ratios', () => {
+  const v = new T.Vector3(2.5, .72, 1.05)
+  for (const aspect of [.46, .96, 1.77, 3.1]) for (const az of [.21, .85, 1.57, 2.42]) {
+    const el = .23, camera = new T.PerspectiveCamera(19, aspect, .02, 200)
+    const d = distanceFor(v, az, el, aspect, camera.fov)
+    camera.position.set(-Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).multiplyScalar(d)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    for (const s of [1, -1]) for (const h of [1, -1]) for (const z of [1, -1]) {
+      const p = v.clone().multiply(new T.Vector3(s, h, z)).project(camera)
+      assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y)) < 1.000001)
+    }
+  }
+})

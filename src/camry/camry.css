@@ -1,0 +1,230 @@
+.wg-header .header-inner { grid-template-columns: 1fr auto 1fr }
+.wg-switch, .wg-tabs { display: flex; padding: 4px; background: #f1f2f4; border-radius: 30px; gap: 3px }
+.wg-switch button, .wg-tabs button, .wg-sections button {
+  min-height: 35px; padding: 0 20px; font-size: 13px; font-weight: 620;
+  border-radius: 22px; color: #626671; white-space: nowrap
+}
+.wg-switch button[aria-pressed=true], .wg-tabs button[aria-pressed=true] {
+  color: #17181b; background: white; box-shadow: 0 1px 4px #2223
+}
+.wg-model-year { justify-self: end; font-size: 14px; font-weight: 580; color: var(--muted) }
+.wg-main { padding: 0 }
+.wg-studio {
+  height: calc(100vh - var(--head)); height: calc(100dvh - var(--head)); min-height: 390px;
+  display: flex; padding: 0 max(0px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0px, env(safe-area-inset-left));
+  background: linear-gradient(180deg,#fcfcfd 0%,#f4f5f7 50%, #f9f9fa 93%);
+  overflow: hidden; isolation: isolate; color: var(--ink)
+}
+.wg-stage { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; position: relative }
+.wg-title {
+  z-index: 1; position: absolute; top: clamp(20px, 4.5vh, 65px); left: var(--side); right: var(--side);
+  display: flex; align-items: start; justify-content: space-between; pointer-events: none
+}
+.wg-title button, .wg-finishes { pointer-events: auto }
+.wg-eyebrow { font-size: 13px; font-weight: 680; color: var(--muted); text-transform: uppercase; letter-spacing: 1.75px }
+.wg-title h1 { margin: 5px 0 9px; font-size: clamp(37px,3.6vw,62px); line-height: 1; font-weight: 720; letter-spacing: -.065em }
+.wg-title em { color: var(--red); font-size: .84em; font-weight: 930; font-style: normal; display: inline-block; transform: skewX(-14deg) }
+.wg-title p { color: #656972; font-size: 14px; font-weight: 520; display: flex; align-items: center; gap: 9px }
+.wg-title p i { width: 3px; height: 3px; background: #8d8e93; border-radius: 50% }
+.wg-finishes { display: grid; justify-items: end; gap: 6px }
+.wg-finishes > button { display:flex; align-items: center; gap: 4px; font-size: 13px; color: #666973; font-weight: 550; min-height: 30px }
+.wg-paint { display: flex; gap: 8px; align-items: center }
+.wg-paint button,.wg-paint label {
+  position: relative; width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+  display: grid; place-items: center; border: 1.5px solid transparent
+}
+.wg-paint button::before { content: ''; width: 24px; height: 24px; border-radius: 50%;
+  background: linear-gradient(165deg, #fff5, transparent 49%, #15161716 50%, transparent 88%),var(--swatch);
+  box-shadow: inset 0 0 0 1px #0001, 0 1px 2px #0002 }
+.wg-paint button[aria-pressed=true] { border-color: #24272f }
+.wg-paint label { border-color: var(--line); background: white; overflow: hidden }
+.wg-paint input { position: absolute; inset: 0; height: 100%; width: 100%; opacity: 0; cursor: pointer }
+.wg-paint label:focus-within { outline: 2px solid var(--red) }
+.wg-surface { flex: 1; min-height: 0; position: relative; margin-top: clamp(64px, 12vh, 154px) }
+.wg-surface canvas { position: absolute; width: 100%; height: 100%; inset: 0; display: block; touch-action: none; cursor: grab }
+.in-cabin .wg-surface { margin-top: 0 }
+.in-cabin .wg-title { display: none }
+.wg-surface canvas:active { cursor: grabbing }
+.wg-surface canvas:focus-visible { outline: 2px solid #e4092055; outline-offset: -3px }
+.wg-tools { position: absolute; top: 50%; right: var(--side); display: flex; flex-direction: column; transform: translateY(-50%);
+  padding: 3px; border-radius: 32px; border: 1px solid var(--line); background: #ffffffdb; box-shadow: var(--shadow) }
+.wg-tools button { display: grid; width: 39px; height: 41px; place-items: center; border-radius: 50% }
+.wg-tools button:last-child { border-top: 1px solid var(--line); border-radius: 0 0 50% 50% }
+.wg-live, .wg-loading {
+  position: absolute; bottom: 2%; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600;
+  background: #1c1d21ef; box-shadow: 0 5px 18px #0001; color: white; padding: 9px 16px; border-radius: 24px;
+  text-align: center; max-width: 90%; width: max-content; pointer-events: none
+}
+.wg-live:empty { display: none }
+.wg-loading { bottom: 50%; display: flex; align-items: center; gap: 8px; pointer-events: auto }
+.wg-shots { display: flex; align-self: center; gap: 12px; font-size: 13px; font-weight: 550; color: #636771 }
+.wg-shots button { padding: 0 9px; min-height: 38px }
+.wg-toolbar {
+  display: flex; gap: 3px; align-self: center; margin: 12px auto clamp(18px, 4.4vh, 55px);
+  padding: 6px; border-radius: 36px; background: #fffe; box-shadow: 0 7px 27px #28354a0d, 0 1px 2px #1319220a;
+  border: 1px solid #e2e4e9; max-width: calc(100% - 32px)
+}
+.wg-toolbar button, .wg-preview {
+  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; font-size: 13px;
+  font-weight: 600; padding: 0 clamp(9px,1.05vw,21px); border-radius: 27px; white-space: nowrap
+}
+.wg-toolbar button svg { width: 18px; height: 18px }
+.wg-toolbar button span { margin-left: -4px }
+.wg-toolbar button[aria-pressed=true], .wg-toolbar button[aria-expanded=true], .wg-preview { color: #c40820; background: #fff1f2 }
+.wg-toolbar .wg-mods, .wg-toolbar .wg-mods[aria-pressed=true] { background: var(--red); color: white; padding-inline: 20px }
+.wg-panels {
+  position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 1fr 1fr;
+  gap: 4px; background: white; width: min(310px, 90%); border-radius: 21px; padding: 10px;
+  box-shadow: 0 12px 42px #0a143323; z-index: 2; max-height: 100%; overflow: auto
+}
+.wg-panels button { font-size: 13px; font-weight: 600; background: #f4f5f7; border-radius: 16px; min-height: 42px }
+.wg-panels button[aria-pressed=true] { color: white; background: var(--ink) }
+.wg-panels button:last-child { grid-column: 1 / -1; background: white }
+.wg-drawer {
+  display: flex; flex-direction: column; position: relative; width: clamp(345px, 28vw, 430px); max-height: 100%;
+  padding: 22px 24px 0; box-shadow: 0 0 32px #1d263309; border-left: 1px solid var(--line); background: white
+}
+.wg-drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px }
+.wg-drawer h2 { font-size: 24px; font-weight: 680; letter-spacing: -.9px }
+.wg-drawer h3 { color: #727681; font-size: 11px; font-weight: 690; text-transform: uppercase; letter-spacing: 1.4px; margin: 23px 0 8px }
+.wg-tabs button { flex: 1; padding: 0 8px }
+.wg-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 24px 16px; margin: 0 -24px }
+.wg-part, .wg-load, .wg-row, .wg-instant, .wg-save, .wg-confirm {
+  display: flex; width: 100%; gap: 14px; align-items: center; min-height: 59px; font-size: 14px;
+  font-weight: 630; text-align: left; letter-spacing: -.18px; border-bottom: 1px solid #edf0f1
+}
+.wg-part > span, .wg-load > span { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.wg-part > svg { color: #747981 }
+.wg-part small, .wg-load small { display: block; font-size: 12px; letter-spacing: 0; color: var(--muted); font-weight: 450; margin-top: 3px }
+.wg-part i, .wg-load i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #dadce1 }
+.wg-part[aria-pressed=true] i { background: var(--ink); color: white; border: none }
+.wg-row .wg-load { flex: 1; border: 0; min-width: 0 }
+.wg-confirm { justify-content: space-between }
+.wg-drawer p { font-size: 13px; color: var(--muted) }
+.wg-preview { width: 100%; min-height: 42px; margin-top: 10px }
+.wg-instant { min-height: 62px; justify-content: space-between; border: none; border-top: 1px solid var(--line) }
+.wg-instant i { width: 37px; height: 22px; border-radius: 14px; background: #d1d4d9; padding: 3px }
+.wg-instant i::before { content: ''; display: block; background: white; height: 16px; width: 16px; border-radius: 50%; transition: transform .15s }
+.wg-instant[aria-checked=true] i { background: var(--red) }
+.wg-instant[aria-checked=true] i::before { transform: translateX(15px) }
+.wg-save { border-bottom: none; gap: 8px }
+.wg-save input { width: 100%; min-width: 0; height: 44px; border-radius: 13px; border: 1px solid #d8dbe1; padding: 0 12px; font-size: 16px }
+.wg-save button:disabled { opacity: .35 }
+.wg-sample { height: 115px; border-radius: 18px; background-image: linear-gradient(164deg, #0002, transparent 30%, #fff6 52%, #0001 53%, transparent 83%); box-shadow: inset 0 0 0 1px #0001; margin-bottom: 16px }
+.wg-list .wg-paint { justify-content: space-between; gap: 0 }
+.wg-color-name { display: flex; justify-content: space-between; margin-top: 14px; font-size: 14px }
+.wg-rgb label { display: flex; align-items: center; gap: 12px; min-height: 42px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums }
+.wg-rgb span { min-width: 30px; text-align: end }
+.wg-rgb input { flex: 1; accent-color: var(--ink) }
+.wg-inspector { display: grid; justify-items: center; gap: 10px; padding-bottom: clamp(14px, 4vh, 46px); min-width: 0 }
+.wg-sections { display: flex; max-width: 100%; overflow: auto; padding: 0 18px; scrollbar-width: none }
+.wg-sections button { padding: 0 15px; min-height: 39px }
+.wg-sections button[aria-pressed=true] { color: white; background: var(--ink) }
+.wg-range { display: flex; width: min(480px, 90%); gap: 15px; font-size: 13px; font-weight: 580; align-items: center }
+.wg-range input { accent-color: var(--red); flex: 1; min-width: 0; min-height: 40px; margin: 0; cursor: pointer }
+.wg-range button { min-height: 42px }
+@media (hover:hover) {
+  .wg-tools button:hover, .wg-panels button:hover, .wg-part:hover, .wg-load:hover { background: #f3f4f7 }
+  .wg-shots button:hover, .wg-part:hover > svg, .wg-finishes > button:hover { color: var(--red) }
+  .wg-toolbar button:hover { background: #f4f5f7 }
+  .wg-toolbar .wg-mods:hover { background: #c4071a }
+}
+@media (max-width: 1260px) {
+  .with-drawer .wg-finishes { display: none }
+  .with-drawer .wg-quick-builds, .with-drawer .wg-toolbar span { display: none }
+}
+@media (max-width: 940px) {
+  .wg-model-year { display: none }
+  .wg-header .header-inner { display: flex; justify-content: space-between }
+  .wg-toolbar button span { display: none }
+  .wg-toolbar { gap: 1px }
+  .wg-toolbar button { padding-inline: 10px }
+  .wg-finishes .wg-paint { gap: 3px }
+}
+@media (max-width: 790px), (max-width: 1070px) and (min-height: 521px) {
+  .wg-header .header-inner, .wg-pearl .header-inner { gap: 7px }
+  .wg-switch button { font-size: 12px; padding-inline: 12px }
+  .wg-studio { flex-direction: column }
+  .wg-drawer {
+    width: 100%; height: min(44dvh, 470px); border: none; border-radius: 24px 24px 0 0; padding: 12px 22px 0;
+    box-shadow: 0 -3px 18px #2328370d; z-index: 3
+  }
+  .wg-pull { display: grid; position: absolute; top: 0; left: 16%; width: 68%; height: 44px; touch-action: none; justify-items: center }
+  .wg-pull i { width: 37px; height: 4px; border-radius: 4px; background: #c7c8cf; margin-top: 7px }
+  .wg-drawer-head { margin: 0 0 3px }
+  .wg-drawer h2 { font-size: 19px }
+  .wg-drawer h3 { margin-top: 15px }
+  .wg-instant { min-height: 45px; font-size: 13px }
+  .wg-list { padding-inline: 22px; margin-inline: -22px }
+  .wg-part, .wg-row, .wg-load { min-height: 54px }
+  .wg-title { top: 27px }
+  .wg-title h1 { font-size: 36px }
+  .wg-title p { font-size: 13px }
+  .wg-eyebrow { font-size: 11px }
+  .wg-tools { right: 12px; top: auto; bottom: 0; transform: none; flex-direction: row }
+  .wg-tools button:last-child { border: 0 }
+  .wg-live { bottom: 16% }
+  .with-drawer .wg-title { top: 15px }
+  .with-drawer .wg-title h1 { font-size: 26px; margin: 2px 0 }
+  .with-drawer .wg-title p, .with-drawer .wg-title .wg-eyebrow,
+  .with-drawer .wg-tools, .with-drawer .wg-shots, .with-drawer .wg-toolbar { display: none }
+  .with-drawer .wg-surface { margin-top: 42px }
+  .with-drawer .wg-live { bottom: 1% }
+  .wg-toolbar { margin-bottom: 16px }
+}
+@media (max-width: 720px) {
+  .wg-studio { --side: 20px }
+  .wg-toolbar { width: calc(100% - 28px); display: grid; grid-template-columns: repeat(4,1fr);
+    border-radius: 25px; gap: 4px; margin: 8px 0 14px }
+  .wg-toolbar button, .wg-toolbar .wg-mods { flex-direction: column; padding: 7px 0; gap: 4px;
+    font-size: 11px; min-height: 56px; border-radius: 18px }
+  .wg-toolbar button svg { width: 20px; height: 20px }
+  .wg-surface { margin-top: 92px }
+  .wg-tools { position: absolute; right: var(--side); bottom: 4px; gap: 0; padding: 0 }
+  .wg-tools button { width: 39px; height: 39px }
+  .wg-finishes { align-self: center; margin-top: 2px }
+  .wg-finishes .wg-paint { display: none }
+  .wg-finishes > button { background: white; border: 1px solid var(--line); border-radius: 20px; padding: 0 11px;
+    min-height: 39px; font-size: 12px }
+  .wg-shots { gap: 5px }
+  .wg-shots button { font-size: 12px; min-height: 42px }
+  .wg-title .secondary { padding-inline: 14px }
+  .wg-inspector { gap: 3px; padding-block: 8px }
+  .wg-sections button { padding: 0 13px; font-size: 12px }
+  .wg-switch { padding: 3px }
+  .wg-switch button { font-size: 12px; padding: 0 10px }
+  .wg-header .header-inner { padding-inline: 15px }
+  .wg-header .brand { font-size: 16px; gap: 4px }
+  .wg-header .brand > span { width: 29px; height: 29px }
+}
+@media (max-width: 410px) {
+  .wg-header .brand > span { display: none }
+  .wg-switch button { font-size: 11px; padding-inline: 8px }
+  .wg-title h1 { font-size: 30px }
+  .wg-title p { font-size: 12px; gap: 6px }
+  .wg-title .secondary { font-size: 12px; padding-inline: 11px }
+}
+@media (max-height: 650px) {
+  .wg-title { top: 14px }
+  .wg-title h1 { font-size: 28px; margin-block: 3px }
+  .wg-title p { display: none }
+  .wg-surface { margin-top: 58px }
+  .wg-toolbar { margin-block: 3px 10px }
+  .wg-tools { display: none }
+  .wg-shots button { min-height: 32px }
+}
+@media (max-height: 520px) {
+  .wg-header .header-inner { height: 48px }
+  .wg-header .brand > span, .wg-eyebrow, .wg-finishes, .wg-shots, .wg-tools { display: none }
+  .wg-studio { flex-direction: row; min-height: 0; height: calc(100dvh - 49px) }
+  .wg-surface { margin-top: 22px }
+  .wg-title { top: 8px }
+  .wg-title h1 { font-size: 23px }
+  .wg-toolbar { gap: 0; margin-block: 2px 4px; display: flex; width: max-content; padding: 3px }
+  .wg-toolbar button, .wg-toolbar .wg-mods { min-height: 38px; padding: 5px 10px; font-size: 11px }
+  .wg-drawer { width: min(45vw,330px); height: 100%; padding: 6px 16px 0; border-radius: 0 }
+  .wg-list { padding-inline: 16px; margin-inline: -16px }
+  .wg-instant { min-height: 38px }
+  .with-drawer .wg-toolbar { display: none }
+  .wg-inspector { gap: 0; padding-bottom: 0 }
+}

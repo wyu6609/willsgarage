@@ -210,7 +210,7 @@ function windshield(u, t) {
   return p
 }
 
-function rearWindow(u, t) {
+export function rearWindow(u, t) {
   const p = mix(rearRoof(u), back(u), t)
   p[1] += .015 * arch(t)
   p[2] += .036 * u * arch(t)

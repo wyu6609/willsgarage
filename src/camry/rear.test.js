@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { addRear } from './rear.js'
+import { addShell } from './shell.js'
+import { family, stock, showBuild } from './config.js'
+import { installed, poseCamry } from './model.js'
 
 const parts = []
 const finishes = ['paint', 'gloss', 'black', 'trim', 'chrome', 'rubber', 'glass',
@@ -14,7 +17,8 @@ addRear({
   group(name, section, offset, pivot) {
     const g = new THREE.Group()
     g.name = name
-    g.userData = { section, offset, pivot }
+    g.userData = { section, offset, pivot, family: family[section] || section,
+      base: g.position.clone(), side: Math.sign(offset[2]) }
     parts.push(g)
     return g
   },
@@ -39,6 +43,11 @@ test('rear sections have finite geometry, distinct part IDs and restrained mesh 
     assert.ok(box.min.y > .135, g.name)
   }
   assert.ok(triangles < 26000, triangles + ' rear triangles, including all alternatives')
+  for (const build of [stock, showBuild]) {
+    const active = parts.filter(g => installed(g.userData.section, build))
+    const batches = active.reduce((sum, g) => sum + new Set(g.children.map(o => o.material)).size, 0)
+    assert.ok(batches <= 50, batches + ' material batches in active rear assembly')
+  }
 })
 
 test('decklid, wing options and inner lights move together and leave a usable trunk opening', () => {
@@ -102,6 +111,38 @@ test('stock pipes and quad splitters both meet the chassis at 64 mm diameter', (
   }
 })
 
+test('roof spoiler tracks actual heated glass, with room for seals, shark fin and both trunk spoilers', () => {
+  const [visor] = select('roofLip')
+  assert.equal(visor.userData.pivot, undefined)
+  assert.ok(visor.children.every(mesh => mesh.material === m.gloss))
+  const shell = {}
+  addShell({ m, group(name) { return (shell[name] = new THREE.Group()) } })
+  const rear = shell['Heated rear glass']
+  const roof = shell['Midnight Black roof']
+  const lip = bounds(visor)
+  assert.ok(lip.min.x > bounds(roof).max.x - .05)
+  assert.ok(lip.max.x < .90 && lip.max.y < 1.35)
+  assert.ok(lip.max.z - lip.min.z > 1.16 && lip.max.z - lip.min.z < 1.20)
+  for (const g of [...select('wing'), ...select('lip')]) assert.ok(bounds(g).min.x > lip.max.x + 1.2)
+  const glass = rear.children.find(mesh => mesh.material === m.glass)
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0))
+  let min = Infinity, max = 0, contact = 0
+  for (const mesh of visor.children) {
+    const p = mesh.geometry.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      ray.ray.origin.fromBufferAttribute(p, i)
+      const [hit] = ray.intersectObject(glass)
+      assert.ok(hit, 'visor extends past the glazing')
+      if (hit.distance < .003) contact++
+      min = Math.min(min, hit.distance)
+      max = Math.max(max, hit.distance)
+    }
+  }
+  assert.ok(min > .0004 && min < .0025, 'bonding tape clearance')
+  assert.ok(max > .031 && max < .033, 'trailing edge height')
+  assert.ok(contact > 75)
+})
+
 test('each axle-back has a matching pair of removable mufflers and flange hardware', () => {
   for (const section of ['pipes', 'quad']) {
     for (const side of [-1, 1]) {
@@ -132,4 +173,50 @@ test('both exhaust options clear the bumper, diffuser and spats through the inse
       }
     }
   }
+})
+
+test('quad animation keeps mufflers and tips rigid and clears the rear valance as they drop', () => {
+  // Evaluate the real animation against a stationary bumper in vehicle space.
+  const build = { ...stock, spats: true, lowered: true }
+  const model = { m, parts, lamps: [] }
+  const obstacles = [...select('aero'), ...select('spats'), ...select('body')]
+    .filter(g => bounds(g).min.y < .36)
+  const ray = new THREE.Raycaster()
+  const surfaces = obstacles.flatMap(g => g.children)
+  for (const mesh of surfaces) mesh.geometry.computeBoundingBox()
+  const moving = parts.filter(g => ['tip', 'muffler'].includes(g.userData.exhaustStep))
+  const sweep = moving.map(g => {
+    const points = new Map()
+    g.updateMatrixWorld(true)
+    for (const mesh of g.children) {
+      const p = mesh.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        const v = new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld)
+        if (v.x > 1.95) points.set(v.toArray().map(n => n.toFixed(5)).join(','), v)
+      }
+    }
+    return { g, points: [...points.values()], previous: null }
+  })
+  for (let frame = 0; frame <= 50; frame++) {
+    poseCamry(model, build, { install: { key: 'quad', t: frame / 50 } })
+    for (const step of sweep) {
+      const { g, previous, points } = step
+      if (!g.visible) continue
+      const delta = g.position.clone().sub(obstacles[0].position)
+      const paired = moving.find(p => p !== g && p.userData.section === g.userData.section &&
+        p.userData.side === g.userData.side)
+      assert.ok(paired.visible && paired.position.equals(g.position), g.name)
+      step.previous = delta
+      if (!previous || previous.equals(delta)) continue
+      ray.ray.direction.subVectors(delta, previous)
+      ray.far = ray.ray.direction.length()
+      ray.ray.direction.normalize()
+      for (const point of points) {
+        ray.ray.origin.addVectors(point, previous)
+        const [hit] = ray.intersectObjects(surfaces, false)
+        if (hit) assert.fail(g.name + ' strikes ' + hit.object.parent.name + ' on frame ' + frame)
+      }
+    }
+  }
+  poseCamry(model, stock)
 })

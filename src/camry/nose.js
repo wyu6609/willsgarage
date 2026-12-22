@@ -79,7 +79,6 @@ function ribbon(group, mat, s, rows) {
 const hoodStations = [[727, 566], [747, 619], [777, 660], [805, 683], [815, 690],
   [829, 698], [845, 687 * 920 / 895]]
 const centerRow = (h, w) => steps(54, t => face(w * (2 * t - 1), h))
-const outerRow = (s, h, w) => steps(16, t => face(s * (w + (920 - w) * Math.sin(Math.PI * t / 2)), h))
 
 // The entire leading edge opens with the hood. The shoulders either side
 // remain on the fenders. Each uses the same vertices at the shut lines.
@@ -99,26 +98,61 @@ export function addHoodTip(bonnet, m) {
 
 const mouth = [[207, 702], [223, 692], [274, 628], [385, 494], [457, 405], [485, 371], [505, 351]]
 
+// Y stations and left/right boundaries of the bumper insert pockets.
+// The shoulder and the inboard side share vertices where each opening ends.
+const curtainSlot = [[255, 712, 712], [262, 683, 745], [275, 666, 765],
+  [346, 582, 797], [419, 523, 811], [457, 500, 809], [481, 484, 796],
+  [487, 493, 763], [491, 567, 675], [494, 608, 608]]
+const lampSlot = [[607, 462, 462], [611, 414, 556], [615, 385, 602],
+  [620, 353, 641], [628, 340, 695], [642, 345, 749], [655, 357, 792],
+  [669, 370, 824], [680, 384, 836], [694, 457, 847], [702, 537, 853],
+  [712, 620, 863], [721, 697, 870], [735, 757, 880], [745, 805, 885],
+  [759, 853, 888], [767, 879, 891], [771, 888, 888]]
+
 function cover({ group, m }) {
   // Molded cover (TRD 52119-0X952) with a through-opening for insert
   // 53102-06550. The upper and lower rails stay on the same part.
   const fascia = group('Sculpted front bumper cover', 'body', [-0.51, 0, 0])
-  const levels = new Set([270, 550, 720, ...mouth.map(([h]) => h)])
-  for (const [h] of depth) if (h <= 727) levels.add(h)
-  const stations = [...levels].sort((a, b) => a - b).map(h =>
-    [h, sample([...mouth, [650, hoodStations[0][1]]], h)])
-  for (const s of [-1, 1]) {
-    const side = [...stations, ...hoodStations.slice(1)].map(([h, width]) => outerRow(s, h, width))
-    surface(fascia, m.paint, side, s < 0)
-    const edge = stations.filter(([h]) => h >= 207 && h <= 505)
-    surface(fascia, m.trim, [0, -8, -24].map(d => edge.map(([h, z]) => face(s * z, h, d))))
+  const levels = new Set([165, 270, 550, 720])
+  for (const stations of [depth, mouth, hoodStations, curtainSlot, lampSlot]) {
+    for (const [h] of stations) levels.add(h)
   }
-  for (const range of [stations.filter(([h]) => h <= 207), stations.filter(([h]) => h >= 505)]) {
-    surface(fascia, m.paint, range.map(([h, w]) => centerRow(h, w)))
+  const ordered = [...levels].sort((a, b) => a - b)
+  const rows = (lo, hi) => ordered.filter(h => h >= lo && h <= hi)
+  const slot = [...curtainSlot, [510, 591, 591], [568, 490, 490], ...lampSlot]
+  const right = slot.map(([h,, r]) => [h, r])
+  for (const s of [-1, 1]) {
+    const wall = (from, to, inside, n) => {
+      const panel = rows(from, to).map(h => {
+        const a = inside(h), b = sample(slot, h)
+        return steps(n, t => face(s * T.MathUtils.lerp(a, b, t), h))
+      })
+      surface(fascia, m.paint, panel, s < 0)
+    }
+    wall(165, 207, () => 0, 14)
+    wall(207, 505, h => sample(mouth, h), 5)
+    wall(505, 727, () => 0, 18)
+    wall(727, 845, h => sample(hoodStations, h), 8)
+    const shoulder = ordered.map(h => steps(10, t => {
+      const z = T.MathUtils.lerp(sample(right, h), 920, Math.sin(Math.PI * t / 2))
+      return face(s * z, h)
+    }))
+    surface(fascia, m.paint, shoulder, s < 0)
+    // Black flanges return behind the visible edges, including the two
+    // headlamp mounting pockets and both outboard air curtains.
+    function flange(edge, points) {
+      surface(fascia, m.black, [0, -19].map(d => points.map(h => face(s * sample(edge, h), h, d))))
+    }
+    flange(mouth, rows(207, 505))
+    for (const opening of [curtainSlot, lampSlot]) {
+      const points = rows(opening[0][0], opening.at(-1)[0])
+      flange(slot, points)
+      flange(right, points)
+    }
   }
 }
 
-// A tapered intake behind the mesh, recessed rather than a coplanar plate.
+// A tapered intake behind the mesh.
 // Side and lower returns converge on the radiator inlet in the engine bay.
 function airDuct(throat, m) {
   const inlet = (z, y, t) => {
@@ -262,7 +296,7 @@ function housing(lamp, m, s) {
   }
   for (const i of [1, 2]) {
     const rim = t => wing.map(p => edge(p[0], p[i], t))
-    surface(lamp, m.black, [rim(0), rim(1)], s < 0 !== (i === 1))
+    surface(lamp, m.black, [rim(0), rim(1)], (s < 0) !== (i === 1))
   }
   const casing = [1, 2].map(i => wing.map(p => edge(p[0], p[i], 1)))
   surface(lamp, m.black, casing, s > 0)
@@ -377,6 +411,7 @@ function showHeadlamp({ group, m }, s, side, light) {
   const bars = group(side + ' grille marker LEDs', 'showFront', [-0.95, -0.09, 0.08 * s])
   // A curved diffuser sits proud of the lattice. Its amber return remains
   // visible in the three-quarter view even as the optical face foreshortens.
+  bars.userData.fascia = true
   for (const [z, y] of [[485, 243], [433, 284]]) {
     const bar = [[z, y - 4, y + 4, 28], [z + 6, y - 11, y + 11, 30],
       [z + 53, y - 11, y + 11, 31], [z + 98, y - 11, y + 11, 31],
@@ -438,16 +473,26 @@ function canards({ group, m }, s, side) {
 // Reference vehicles: Toyota's 2022 Camry press kit and the factory
 // Wind Chill Pearl TRD shown in Autotrader's 2022 trim comparison.
 export function addNose(k) {
-  cover(k)
-  grille(k)
-  badge(k)
-  spoiler(k)
+  // One removable nose assembly for the light swap. The lamps themselves
+  // stay on the chassis until the bumper has been unseated.
+  const nose = {
+    m: k.m,
+    group(name, section, offset) {
+      const part = k.group(name, section, offset)
+      part.userData.fascia = true
+      return part
+    },
+  }
+  cover(nose)
+  grille(nose)
+  badge(nose)
+  spoiler(nose)
   const light = showFinishes()
-  for(const s of [-1,1]) {
+  for (const s of [-1, 1]) {
     const side = s < 0 ? 'Right' : 'Left'
-    outlets(k,s,side)
-    headlamp(k,s,side)
-    showHeadlamp(k,s,side,light)
-    canards(k,s,side)
+    outlets(nose, s, side)
+    headlamp(k, s, side)
+    showHeadlamp(k, s, side, light)
+    canards(nose, s, side)
   }
 }
