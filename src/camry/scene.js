@@ -1,11 +1,13 @@
 import * as T from 'three'
 import { studioMap, studioGrid, groundShadow } from '../studio.js'
+import { exteriorBatches } from './batches.js'
 import { createLift } from './lift.js'
 import { createCamry, poseCamry, smooth } from './model.js'
 import { mods } from './config.js'
 import { revDuration, revRpm } from './audio.js'
 import { camryDriverEye, camryDriverTarget, updateTach } from './cabin.js'
-import { approach, limit, nearerAngle, transition, views, distanceFor } from './motion.js'
+import { createFrame } from './framing.js'
+import { approach, limit, nearerAngle, transition, views } from './motion.js'
 
 export function mountCamry(canvas, initial, events) {
   const model = createCamry()
@@ -14,7 +16,8 @@ export function mountCamry(canvas, initial, events) {
   renderer.toneMappingExposure = .93
   const scene = new T.Scene()
   model.lift = createLift()
-  scene.add(model.lift.root)
+  const batches = exteriorBatches(model)
+  scene.add(model.lift.root, batches.root)
   const camera = new T.PerspectiveCamera(19, 1, .025, 160)
   camera.layers.enable(1)
   const env = studioMap()
@@ -36,8 +39,8 @@ export function mountCamry(canvas, initial, events) {
   const ray = new T.Raycaster(), pointer = new T.Vector2()
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const advance = transition(initial.build)
-  const bounds = new T.Box3(), box = new T.Box3()
-  const center = new T.Vector3(), half = new T.Vector3()
+  const frameCar = createFrame()
+  const center = new T.Vector3(), detail = new T.Vector3()
   const target = new T.Vector3(), eye = new T.Vector3(...camryDriverEye)
   const cabinTarget = new T.Vector3(...camryDriverTarget)
   const ctrl = new AbortController()
@@ -48,11 +51,13 @@ export function mountCamry(canvas, initial, events) {
   let wantAngle = angle, wantElevation = elevation, zoom = 1, wantZoom = 1
   let amount = 0, lights = +state.lights, radius = 0
   let revStart = null
+  let manual = false
   let working = '', dragged = false, selection = '', highlights = []
   const wake = () => {
     if (!frame && alive && !document.hidden) frame = requestAnimationFrame(paint)
   }
   function view(name) {
+    manual = true
     const [a, e] = views[name]
     wantAngle = nearerAngle(angle, a)
     wantElevation = e
@@ -97,11 +102,12 @@ export function mountCamry(canvas, initial, events) {
     const { current, active, running } = advance(build, dt, instant || inspecting || motion.matches)
     const task = active?.key || ''
     if (task !== working) {
+      manual = false
       working = task
       events.install(task)
       if (task && !cabin) {
         wantAngle = nearerAngle(angle, mods[task].angle)
-        wantElevation = task === 'coldAir' ? .52 : task === 'quad' ? .08 : .18
+        wantElevation = task === 'coldAir' ? .72 : task === 'quad' ? .08 : .18
         wantZoom = 1
       }
     }
@@ -121,6 +127,7 @@ export function mountCamry(canvas, initial, events) {
     highlight(selected)
     poseCamry(model, current, { explosion: amount, focus: inspecting ? focus : 'all',
       hinges, lights, install: active, selected })
+    batches.update(!inspecting && !active && !amount && !selected, current.lowered)
     if (revStart !== null && !selected) {
       const seconds = (now - revStart) / 1000
       updateTach(model, revRpm(Math.min(revDuration, seconds)))
@@ -142,23 +149,16 @@ export function mountCamry(canvas, initial, events) {
       camera.lookAt(target.add(camera.position))
     } else {
       camera.fov = 19
-      bounds.makeEmpty()
-      for (const part of model.parts) if (part.visible) {
-        part.updateMatrix()
-        bounds.union(box.copy(part.userData.bounds).applyMatrix4(part.matrix))
+      const margin = camera.aspect < 1 ? 1.065 : inspecting ? 1.085 : 1.13
+      let fit = frameCar(model, center, angle, elevation, camera, margin)
+      const closeup = !manual && active && mods[task].detailView
+      if (closeup) {
+        const [x, y, z, magnify] = closeup
+        const blend = smooth(active.t, 0, .23) * (1 - smooth(active.t, .77, 1))
+        center.lerp(detail.set(x, y, z), blend)
+        fit /= 1 + (magnify - 1) * blend
       }
-      if (bounds.isEmpty()) bounds.setFromCenterAndSize(center.set(0, .7, 0), half.set(5, 1.4, 2))
-      bounds.getCenter(center)
-      bounds.getSize(half).multiplyScalar(.5)
-      if (model.lift.root.visible) {
-        bounds.expandByObject(model.lift.root)
-        bounds.getCenter(center)
-        bounds.getSize(half).multiplyScalar(.5)
-      }
-      const fit = distanceFor(half, angle, elevation, camera.aspect, camera.fov)
-      // Keep framing stable while components leave the mounting plane.
-      const margin = inspecting ? 1.08 : camera.aspect < 1 ? .981 : .976
-      const goal = fit * margin / zoom
+      const goal = fit / zoom
       radius = first ? goal : approach(radius, goal, step, .005)
       target.lerp(center, first ? 1 : step)
       if (target.distanceToSquared(center) < .000001) target.copy(center)
@@ -184,12 +184,14 @@ export function mountCamry(canvas, initial, events) {
     else if (part?.userData.pivot) events.toggle(part.userData.pivot.id)
   }
   function turn(dx, dy) {
+    manual = true
     const rate = Math.PI * 1.15 / Math.max(340, canvas.clientWidth)
     wantAngle -= dx * rate
     wantElevation = limit(wantElevation + dy * rate, state.cabin ? -.82 : state.inspecting ? -1.45 : .025, 1.54)
     wake()
   }
   function scale(factor) {
+    manual = true
     wantZoom = limit(wantZoom * factor, state.cabin ? .82 : .6, state.cabin ? 1.75 : 4.5)
     wake()
   }
@@ -258,6 +260,7 @@ export function mountCamry(canvas, initial, events) {
       cancelAnimationFrame(frame)
       observer.disconnect()
       highlight('')
+      batches.dispose()
       model.lift.dispose()
       model.dispose()
       for (const mesh of [shadow, grid]) {

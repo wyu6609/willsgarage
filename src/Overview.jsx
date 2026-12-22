@@ -4,7 +4,8 @@ import { date, fmt, Facts, Disclosure } from './ui'
 import { buildName } from './builds.js'
 import { paintName } from './paint.js'
 import { INTERVAL } from './data'
-import { PearlViewer } from './PearlViewer'
+// Keep drive physics, scene controls and SUV-only assets off the Camry entry path.
+const PearlViewer = React.lazy(() => import('./PearlViewer').then(module => ({ default: module.PearlViewer })))
 
 export function Overview({ plan, odo, edit, open, covered, showIntro, inspecting, enterInspection, exitInspection }) {
   const { target, remaining, estimated, progress } = plan
@@ -32,14 +33,16 @@ export function Overview({ plan, odo, edit, open, covered, showIntro, inspecting
       onFocusCapture={skip}
     >
       <div className="showroom">
-        <PearlViewer
-          intro={intro && !inspecting}
-          inspecting={inspecting}
-          enterInspection={enterInspection}
-          exitInspection={exitInspection}
-          covered={covered}
-          renderDetails={(library) => <VehicleInfo odo={odo} library={library} />}
-        />
+        <React.Suspense fallback={<div role="status" className="wg-loading">Preparing Pearl…</div>}>
+          <PearlViewer
+            intro={intro && !inspecting}
+            inspecting={inspecting}
+            enterInspection={enterInspection}
+            exitInspection={exitInspection}
+            covered={covered}
+            renderDetails={(library) => <VehicleInfo odo={odo} library={library} />}
+          />
+        </React.Suspense>
       </div>
       <div className="garage-summary">
         <button

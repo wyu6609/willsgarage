@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { createCamry, installed, poseCamry, replacements } from './model.js'
 import { modIds, stock, presets, showBuild, sections } from './config.js'
-import { transition, distanceFor } from './motion.js'
+import { createFrame } from './framing.js'
+import { transition } from './motion.js'
 
 const model = createCamry()
 const part = section => model.parts.find(p => p.userData.section === section)
@@ -103,17 +104,28 @@ test('hinged parts, lighting, ride height and intake all reset deterministically
     assert.ok(Math.abs(p.position.y - p.userData.base.y + .022) < 1e-8, p.name)
 })
 
-test('perspective fit contains all corners at phone and desktop aspect ratios', () => {
-  const v = new T.Vector3(2.5, .72, 1.05)
-  for (const aspect of [.46, .96, 1.77, 3.1]) for (const az of [.21, .85, 1.57, 2.42]) {
-    const el = .23, camera = new T.PerspectiveCamera(19, aspect, .02, 200)
-    const d = distanceFor(v, az, el, aspect, camera.fov)
-    camera.position.set(-Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).multiplyScalar(d)
-    camera.lookAt(0, 0, 0)
-    camera.updateMatrixWorld()
-    for (const s of [1, -1]) for (const h of [1, -1]) for (const z of [1, -1]) {
-      const p = v.clone().multiply(new T.Vector3(s, h, z)).project(camera)
-      assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y)) < 1.000001)
+test('part framing keeps all visible bounds in view on phones, split panels and wide screens', () => {
+  const frame = createFrame(), center = new T.Vector3()
+  const camera = new T.PerspectiveCamera(19, 1, .025, 160)
+  for (const [explosion, focus] of [[0, 'all'], [1, 'all'], [1, 'engine'], [.72, 'lights'], [1, 'wheels']]) {
+    poseCamry(model, showBuild, { explosion, focus })
+    for (const aspect of [.46, .96, 1.77, 3.1]) for (const az of [.21, .85, 1.57, 2.42]) {
+      camera.aspect = aspect
+      camera.updateProjectionMatrix()
+      const el = .27
+      const d = frame(model, center, az, el, camera, aspect < 1 ? 1.065 : 1.085)
+      camera.position.set(-Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el))
+        .multiplyScalar(d).add(center)
+      camera.lookAt(center)
+      camera.updateMatrixWorld()
+      for (const part of model.parts.filter(p => p.visible)) {
+        const { min, max } = part.userData.bounds
+        for (let n = 0; n < 8; n++) {
+          const p = new T.Vector3(n & 1 ? min.x : max.x, n & 2 ? min.y : max.y, n & 4 ? min.z : max.z)
+          p.applyMatrix4(part.matrix).project(camera)
+          assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y)) <= 1, part.name)
+        }
+      }
     }
   }
 })

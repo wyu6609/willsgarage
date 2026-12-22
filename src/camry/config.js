@@ -6,17 +6,17 @@ export const colors = [
 ]
 export const mods = {
   burble: { name: 'Overrun burbles', detail: 'Sound effect on throttle lift', seconds: .65, angle: 2.53 },
-  showFront: { name: 'Projector headlights', detail: 'Smoked lenses · amber DRLs', seconds: 3.85, angle: .51 },
-  showRear: { name: 'LED taillights', detail: 'Smoked three-bar clusters', seconds: 2.4, angle: 2.72 },
-  roofLip: { name: 'Rear window spoiler', detail: 'Gloss black roof lip', seconds: 1.7, angle: 2.42 },
-  lip: { name: 'Duckbill spoiler', detail: 'Paint-matched trunk lip', seconds: 2.1, angle: 2.34 },
-  quad: { name: 'Quad exhaust', detail: 'Polished tips · silver diffuser', seconds: 3.6, angle: 2.76 },
+  showFront: { name: 'Projector headlights', detail: 'Smoked lenses · amber DRLs', seconds: 3.85, angle: .51, detailView: [-2.25, .66, .06, 1.7] },
+  showRear: { name: 'LED taillights', detail: 'Smoked three-bar clusters', seconds: 2.4, angle: 2.72, detailView: [2.34, .85, 0, 1.48] },
+  roofLip: { name: 'Rear window spoiler', detail: 'Gloss black roof lip', seconds: 1.7, angle: 2.42, detailView: [1.2, 1.35, 0, 1.66] },
+  lip: { name: 'Duckbill spoiler', detail: 'Paint-matched trunk lip', seconds: 2.1, angle: 2.34, detailView: [2.16, 1.24, 0, 1.6] },
+  quad: { name: 'Quad exhaust', detail: 'Polished tips · silver diffuser', seconds: 3.6, angle: 2.76, detailView: [2.04, .66, 0, 1.4] },
   bronze: { name: 'Bronze wheels', detail: '19-inch six-spoke alloys', seconds: 3.2, angle: 1.08 },
   lowered: { name: 'Coilovers', detail: '22 mm lower stance', seconds: 4.5, angle: 1.36 },
   canards: { name: 'Front canards', detail: 'Gloss black fins', seconds: 1.7, angle: 0.56 },
   spats: { name: 'Rear spats', detail: 'Diffuser extensions', seconds: 1.7, angle: 2.54 },
   visors: { name: 'Rain guards', detail: 'Smoked window visors', seconds: 1.9, angle: 1.22 },
-  coldAir: { name: 'Cold air intake', detail: 'Shielded cone filter', seconds: 4.2, angle: 0.6 },
+  coldAir: { name: 'Cold air intake', detail: 'Shielded cone filter', seconds: 4.2, angle: 0.6, detailView: [-1.68, .93, .22, 2.25] },
   tint: { name: 'Window tint', detail: 'Smoked glass', seconds: 1.35, angle: 1.94 },
 }
 export const modIds = Object.keys(mods)

@@ -23,8 +23,9 @@ test('front assembly fits XV70 body and matches both fender seams', () => {
   assert.ok(Math.abs(bounds.min.x + 2.4725) < .002)
   assert.ok(bounds.min.y >= .13)
   assert.ok(Math.abs(bounds.min.z + bounds.max.z) < .0001)
-  const cover = root.getObjectByName('Sculpted front bumper cover')
-  const vertices = cover.children.flatMap(mesh => {
+  const panels = root.children.filter(g => g.name === 'Sculpted front bumper cover' ||
+    g.name.endsWith('front fender crown'))
+  const vertices = panels.flatMap(g => g.children).flatMap(mesh => {
     const edge = mesh.geometry.attributes.position
     return Array.from({ length: edge.count }, (_, i) => new T.Vector3().fromBufferAttribute(edge, i))
   })
@@ -92,7 +93,21 @@ test('bumper detachment carries the grille markers but leaves headlamps mounted'
   assert.equal(markers.length, 2)
   for (const g of root.children) {
     const lamp = ['frontLamps', 'showFront'].includes(g.userData.section)
-    const attached = g !== hood && (!lamp || markers.includes(g))
+    const attached = g !== hood && !g.name.endsWith('front fender crown') && (!lamp || markers.includes(g))
     assert.equal(Boolean(g.userData.fascia), attached, g.name)
+  }
+})
+
+test('angled views of the lower grille have an opaque backing through both corners', () => {
+  const attached = root.children.filter(g => g.userData.fascia && g.userData.section !== 'showFront')
+  for (const side of [-1, 1]) {
+    const offset = new T.Vector3(-1, .46, 1.73 * side).normalize()
+    for (const z of [-.65, -.58, -.3, 0, .3, .58, .65]) {
+      const x = -1.94 - .49 * Math.sqrt(1 - (Math.abs(z) / .906) ** 3.55)
+      const origin = new T.Vector3(x, .222, z).addScaledVector(offset, 2)
+      const ray = new T.Raycaster(origin, offset.clone().negate())
+      const hits = ray.intersectObjects(attached, true)
+      assert.ok(hits.some(hit => !hit.object.material.transparent), 'gap at ' + z)
+    }
   }
 })

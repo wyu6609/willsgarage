@@ -109,7 +109,7 @@ const lampSlot = [[607, 462, 462], [611, 414, 556], [615, 385, 602],
   [712, 620, 863], [721, 697, 870], [735, 757, 880], [745, 805, 885],
   [759, 853, 888], [767, 879, 891], [771, 888, 888]]
 
-function cover({ group, m }) {
+function cover({ group, m }, shell) {
   // Molded cover (TRD 52119-0X952) with a through-opening for insert
   // 53102-06550. The upper and lower rails stay on the same part.
   const fascia = group('Sculpted front bumper cover', 'body', [-0.51, 0, 0])
@@ -122,33 +122,51 @@ function cover({ group, m }) {
   const slot = [...curtainSlot, [510, 591, 591], [568, 490, 490], ...lampSlot]
   const right = slot.map(([h,, r]) => [h, r])
   for (const s of [-1, 1]) {
-    const wall = (from, to, inside, n) => {
+    // The headlamp sits between the detachable bumper and the wing.
+    // Reuse the shell group so this extension stays with its fender when
+    // the bumper drops away and when parts separate for inspection.
+    const side = s > 0 ? 'Left' : 'Right'
+    const fender = shell.group(side + ' front fender crown', 'body', [-.26, .27, s * .603])
+    const wall = (part, from, to, inside, n) => {
       const panel = rows(from, to).map(h => {
         const a = inside(h), b = sample(slot, h)
         return steps(n, t => face(s * T.MathUtils.lerp(a, b, t), h))
       })
-      surface(fascia, m.paint, panel, s < 0)
+      surface(part, m.paint, panel, s < 0)
     }
-    wall(165, 207, () => 0, 14)
-    wall(207, 505, h => sample(mouth, h), 5)
-    wall(505, 727, () => 0, 18)
-    wall(727, 845, h => sample(hoodStations, h), 8)
+    wall(fascia, 165, 207, () => 0, 14)
+    wall(fascia, 207, 505, h => sample(mouth, h), 5)
+    wall(fascia, 505, 727, () => 0, 18)
+    wall(fender, 727, 845, h => sample(hoodStations, h), 8)
+    // Inward bumper return beneath the shut line. Lap the radiator shroud
+    // over the return just behind the hood latch, sealing the engine bay.
+    const lip = steps(18, t => face(s * sample(slot, 727) * t, 727))
+    const back = lip.map(([, , z]) => {
+      const x = sample([[0, 2336], [270, 2324], [470, 2280], [672, 2196]], Math.abs(z) * 1000)
+      return [-x / 1000, .697, z]
+    })
+    surface(fascia, m.black, [lip, back], s < 0)
     const shoulder = ordered.map(h => steps(10, t => {
       const z = T.MathUtils.lerp(sample(right, h), 920, Math.sin(Math.PI * t / 2))
       return face(s * z, h)
     }))
-    surface(fascia, m.paint, shoulder, s < 0)
+    const cut = ordered.indexOf(642)
+    surface(fascia, m.paint, shoulder.slice(0, cut + 1), s < 0)
+    surface(fender, m.paint, shoulder.slice(cut), s < 0)
+    line(fender, m.rubber, shoulder[cut], 1.25)
     // Black flanges return behind the visible edges, including the two
     // headlamp mounting pockets and both outboard air curtains.
-    function flange(edge, points) {
-      surface(fascia, m.black, [0, -19].map(d => points.map(h => face(s * sample(edge, h), h, d))))
+    function flange(part, edge, lo, hi) {
+      const points = rows(lo, hi)
+      surface(part, m.black, [0, -19].map(d => points.map(h => face(s * sample(edge, h), h, d))))
     }
-    flange(mouth, rows(207, 505))
-    for (const opening of [curtainSlot, lampSlot]) {
-      const points = rows(opening[0][0], opening.at(-1)[0])
-      flange(slot, points)
-      flange(right, points)
-    }
+    flange(fascia, mouth, 207, 505)
+    flange(fascia, slot, 255, 494)
+    flange(fascia, right, 255, 494)
+    flange(fascia, slot, 607, 727)
+    flange(fascia, right, 607, 642)
+    flange(fender, slot, 727, 771)
+    flange(fender, right, 642, 771)
   }
 }
 
@@ -177,19 +195,30 @@ function grille({ group, m }) {
   airDuct(throat, m)
   // Alternating raked openings. Welded diagonal webs catch the light on
   // the upper return of every diamond. Batch the whole matrix in one mesh.
-  const cells = [], web = []
+  const cells = [], web = [], junctions = new Map()
+  const pitch = 19.8
+  function junction(row, z) {
+    const key = row * 2048 + z
+    if (junctions.has(key)) return junctions.get(key)
+    const index = cells.length
+    const y = 207 + pitch * row
+    const at = (dy, d) => face(z, y + dy, grilleRelief(y) + d)
+    cells.push(at(-2.6, -3.5), at(0, 2), at(2.6, 2), at(4, -4))
+    junctions.set(key, index)
+    return index
+  }
   for (let i = 0; i < 15; i++) {
-    const y = 207 + 19.8 * i
+    const y = 207 + pitch * i
     const zMax = sample(mouth, y)
     for (let j = -17; j < 18; j++) {
       const z = (j + (i % 2) / 2) * 44
       for (const dir of [-1, 1]) {
-        if (Math.abs(z) + 3 > zMax || Math.abs(z + dir * 22) > sample(mouth, y + 19.8)) continue
-        const at = (t, dy, d) => face(z + t * dir * 22, y + t * 19.8 + dy, grilleRelief(y) + d)
-        const n = cells.length
-        for (const t of [0, 1]) cells.push(at(t, -2.6, -3.5), at(t, 0, 2), at(t, 2.6, 2), at(t, 4, -4))
-        for (let a = n; a < n + 3; a++) {
-          const edge = [a, a + 4, a + 5, a, a + 5, a + 1]
+        const end = z + dir * 22
+        if (Math.abs(z) + 3 > zMax || Math.abs(end) > sample(mouth, y + pitch)) continue
+        const from = junction(i, z), to = junction(i + 1, end)
+        for (let k = 0; k < 3; k++) {
+          const a = from + k, b = to + k
+          const edge = [a, b, b + 1, a, b + 1, a + 1]
           web.push(...(dir < 0 ? edge.reverse() : edge))
         }
       }
@@ -483,7 +512,7 @@ export function addNose(k) {
       return part
     },
   }
-  cover(nose)
+  cover(nose, k)
   grille(nose)
   badge(nose)
   spoiler(nose)

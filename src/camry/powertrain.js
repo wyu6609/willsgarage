@@ -185,7 +185,7 @@ function cover({ part, box, flange, vertical, bar, pipe, m }) {
 // The MAF sits in the box lid on the stock unit and moves onto the bent
 // aluminum tube on the replacement. The steps also run backward on removal.
 // https://www.aemintakes.com/21-827c-aem-cold-air-intake-system
-// https://www.jegs.com/InstallationInstructions/500/598/598-21-827C_i.pdf
+// https://media.knfilters.com/prod/media/instructions/AEM-21-827_inst.pdf
 function induction({ part, box, pipe, bar, vertical, flange, m }) {
   const path = [[-1240, 703, 99], [-1240, 703, 153], [-1256, 703, 193], [-1300, 703, 211],
     [-1512, 703, 211], [-1579, 703, 223], [-1610, 703, 263], [-1611, 703, 318]]
@@ -220,10 +220,16 @@ function induction({ part, box, pipe, bar, vertical, flange, m }) {
   coupling(-1240, 96, 46)
   coupling(-1611, 286, 55)
   sensor(-1600, 751, 348)
-  part('Wide-mouth fresh air snorkel', 'intake', [-0.862, 0.86, 0.51], 0.9)
-  pipe(m.black, [[-1751, 597, 397], [-1794, 597, 394], [-1803, 633, 291], [-1816, 702, 258]], 46, 12)
-  box(m.resin, -1813, 721, 262, 58, 66, 172, 11)
-  for (const z of [190, 330]) vertical(m.steel, -1817, 756, z, 6, 8, 6)
+  // The replacement reuses the fresh air duct (step 13). Keep a single
+  // transform path and profile for removal and refitting in either build.
+  for (const factory of [true, false]) {
+    part(factory ? 'Wide-mouth fresh air snorkel' : 'Refitted fresh air snorkel',
+      factory ? 'intake' : 'coldAir', [-0.862, 0.86, 0.51], factory ? 0.9 : 0.39)
+    pipe(m.black, [[-1751, 597, 397], [-1794, 597, 394], [-1803, 633, 291], [-1816, 702, 258]], 46, 12)
+    box(m.resin, -1813, 721, 262, 58, 66, 172, 11)
+    box(m.label, -1813, 755, 251, 30, 3, 83)
+    for (const z of [190, 330]) vertical(m.steel, -1817, 756, z, 6, 8, 6)
+  }
 
   part('Edge-trimmed intake heat shield', 'coldAir', [-0.506, 0.568, 0.946], 0)
   box(m.coating, -1636, 541, 433, 288, 7, 245)
@@ -237,7 +243,7 @@ function induction({ part, box, pipe, bar, vertical, flange, m }) {
   pipe(m.black, [[-1770, 777, 313], [-1681, 777, 313], [-1675, 776, 313],
     [-1661, 653, 313], [-1611, 642, 313], [-1555, 655, 313], [-1547, 772, 313],
     [-1521, 777, 313], [-1495, 777, 313], [-1495, 777, 342], [-1495, 777, 554]], 6, 6, 46)
-  part('Dryflow pleated filter and flange', 'coldAir', [-0.71, 0.88, 1.07], 0.21)
+  part('Dryflow pleated filter and flange', 'coldAir', [-0.71, 0.88, 1.07], 0)
   bar(m.filter, [-1611, 703, 345], [-1611, 703, 541], 80, 40, 56)
   for (let i = 0; i < 44; i++) {
     const u = Math.cos(i * Math.PI / 22), v = Math.sin(i * Math.PI / 22)

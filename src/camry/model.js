@@ -215,7 +215,7 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
           pos.z += side * .54 * smooth(gap, .45, 1)
           break
         case 'bronze': pos.z += side * .66 * gap; break
-        case 'coldAir': pos.y += .83 * gap; pos.z += .52 * gap * gap; break
+        case 'coldAir': pos.x -= .56 * gap; pos.y += .83 * gap; pos.z += .52 * gap * gap; break
         case 'visors': pos.z += .52 * gap * side; pos.y += .14 * gap; break
         case 'roofLip': pos.y += .34 * gap; pos.x += .1 * gap; break
         case 'lip': pos.y += .54 * gap; pos.x += .25 * gap * gap; break

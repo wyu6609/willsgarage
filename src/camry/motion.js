@@ -42,21 +42,3 @@ export const views = {
 
 export const limit = (n, a, b) => Math.max(a, Math.min(b, n))
 export const nearerAngle = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from))
-
-// Fit the projection of all eight bounds corners, including their relative
-// distance to the camera. Works in portrait, landscape and split panels.
-export function distanceFor(half, azimuth, elevation, aspect, fov) {
-  const sin = Math.sin(azimuth), cos = Math.cos(azimuth)
-  const up = Math.sin(elevation), flat = Math.cos(elevation)
-  const tan = Math.tan(fov * Math.PI / 360)
-  let d = 0
-  for (const x of [-half.x, half.x]) for (const y of [-half.y, half.y]) {
-    for (const z of [-half.z, half.z]) {
-      const along = -cos * x + sin * z
-      const vertical = Math.abs(flat * y - up * along)
-      const horizontal = Math.abs(sin * x + cos * z) / aspect
-      d = Math.max(d, (vertical > horizontal ? vertical : horizontal) / tan + flat * along + up * y)
-    }
-  }
-  return d
-}

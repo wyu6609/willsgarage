@@ -7,6 +7,7 @@
     "test": "node --test --test-concurrency=4 \"src/*.test.js\" \"src/drive/*.test.js\" \"src/model/*.test.js\" \"src/camry/*.test.js\"",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build --outDir docs",
+    "benchmark": "node src/camry/benchmark.js",
     "preview": "vite preview --outDir docs --host 0.0.0.0"
   },
   "dependencies": {
