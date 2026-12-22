@@ -89,19 +89,31 @@ const belt = x => at(x, [[-1.94, .815], [-1.46, .876], [-.87, .92], [-.55, .905]
   [.17, .909], [1.05, .944], [1.6, .975], [1.94, .945]])
 const upper = x => at(x, [[-1.94, .895], [-1.51, .856], [-.87, .81], [0, .805], [1.1, .82], [1.6, .816], [1.94, .8]])
 const joinWidth = y => at(y, [[.165, .88], [.27, .903], [.55, .917], [.72, .912], [.815, .895], [.945, .8]])
+// The shoulder rises out of the front wheel flare and carries both
+// handles. Use the same datum for the press tool, seams and hardware.
+const shoulderAt = x => Math.min(.831 + .035 * x, belt(x) - .055)
+const lowerAt = x => .515 + .127 * x + .014 * x * x
+const gripX = front => front ? .055 : 1.041
 function width(x, y) {
   const end = ramp(Math.abs(x), 1.62, 1.94)
   const flank = joinWidth(y) + (upper(x) - joinWidth(belt(x))) * ramp(y, .742, belt(x))
   const arch = Math.exp(-(((Math.abs(x) - axle) / .495) ** 4))
-  const shoulder = .834 + .024 * x
+  const shoulder = shoulderAt(x)
   const crown = at(y, [[.165, .854], [.21, .865], [.26, .869], [.37, .878],
     [.5, .887], [.65, .896], [.75, .899], [.825, .878], [.96, .839]])
-  const scallop = y - .49 - .138 * x
-  const fold = -.013 * ramp(scallop, -.34, -.127) + .017 * ramp(scallop, -.127, .039) - .004 * ramp(scallop, .039, .225)
-  const crease = at(y - shoulder, [[-.095, 0], [-.038, -.008], [-.028, -.008], [-.018, .001],
-    [0, .009], [.012, .009], [.049, 0]])
+  // Below the beltline the sheet twists from a shallow negative swage
+  // into the rising return ahead of the rear arch. Keep the sill flush.
+  const scallop = y - lowerAt(x)
+  const fold = -.023 * ramp(scallop, -.324, -.102) + .018 * ramp(scallop, -.102, .01)
+    + .013 * ramp(scallop, -.024, .024) - .008 * ramp(scallop, .013, .149)
+  const pressing = ramp(x, -1.04, -.64) * (1 - ramp(x, .76, 1.15)) * ramp(y, .284, .382)
+  const fall = y - shoulder
+  const crease = at(fall, [[-.105, 0], [-.056, -.006], [-.034, -.012], [-.024, -.011],
+    [-.008, .009], [.003, .014], [.019, .012], [.046, 0]])
+  const cupX = (x - gripX(x < .55)) / .081
+  const pocket = .021 * (1 - ramp(cupX ** 2 + (fall / .05) ** 2, .035, 1))
   const z = crown + arch * at(y, [[.165, .049], [.36, .041], [.55, .035], [.73, .021], [.86, 0]]) +
-    fold * ramp(y, .268, .414) * (1 - ramp(Math.abs(x), .87, 1.28)) + crease
+    fold * pressing + crease * ramp(x, -1.64, -1.246) - pocket
   const top = lerp(z, upper(x), ramp(y, Math.min(shoulder - .022, belt(x) - .057), belt(x)) ** 1.18)
   return lerp(top, flank, end)
 }
@@ -124,9 +136,20 @@ function skin(g, m, s, first, last, levels, n, hem = false) {
     // Intersect sloped shoulder and door cut curves on the shared skin.
     if (level > .706) for (let i = 0; i < 4; i++) {
       const x = lerp(first(y), last(y), u)
-      const crease = Math.min(.834 + .024 * x, belt(x) - .056)
+      const crease = shoulderAt(x)
       y = level < .844 ? lerp(.706, crease, (level - .706) / .138)
         : lerp(crease, belt(x), (level - .844) / .131)
+    }
+    // Align a vertex row with the sweeping lower break across both
+    // doors. The edge blend ends before the door crosses the wheel lip.
+    if (hem && level > .335 && level < .706) {
+      for (let i = 0; i < 3; i++) {
+        const x = lerp(first(y), last(y), u)
+        const bend = lowerAt(x)
+        const adjusted = level < .506 ? lerp(.335, bend, (level - .335) / .171)
+          : lerp(bend, .706, (level - .506) / .2)
+        y = lerp(level, adjusted, ramp(x, -.95, -.72) * (1 - ramp(x, .82, 1.046)))
+      }
     }
     const x = lerp(first(y), last(y), u)
     return edge(x, y, s)
@@ -135,7 +158,7 @@ function skin(g, m, s, first, last, levels, n, hem = false) {
   const normal = skinMesh.geometry.attributes.normal
   // Derivatives of the common panel skin keep reflections continuous
   // across the fender cuts and both independently hinged doors.
-  const d = .008
+  const d = .007
   rows.flat().forEach(([x, y], i) => {
     const dx = (width(x + d, y) - width(x - d, y)) / (2 * d)
     const dy = (width(x, y + d) - width(x, y - d)) / (2 * d)
@@ -271,6 +294,29 @@ function upperBody(k) {
 
 const hoodPivot = { id: 'hood', point: [-.953, .943, 0], axis: 'z', angle: -.996 }
 
+// The leading edge is generated with the nose. Average normals only
+// across its coincident, upward-facing seam, keeping the folded hems sharp.
+function smoothHoodJoin(bonnet, paint) {
+  const pairs = new Map()
+  for (const part of bonnet.children) {
+    if (part.material !== paint) continue
+    const { position, normal } = part.geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(position.getX(i) + 1.94) > .00001 || normal.getY(i) < .8) continue
+      const key = Math.round(position.getZ(i) * 100000)
+      const previous = pairs.get(key)
+      if (!previous) {
+        pairs.set(key, { normal, i })
+        continue
+      }
+      const n = new T.Vector3().fromBufferAttribute(normal, i)
+      n.add(new T.Vector3().fromBufferAttribute(previous.normal, previous.i)).normalize()
+      normal.setXYZ(i, n.x, n.y, n.z)
+      previous.normal.setXYZ(previous.i, n.x, n.y, n.z)
+    }
+  }
+}
+
 function hood(k) {
   const { group, m } = k
   const bonnet = group('Hood and acoustic liner', 'body', [-.75, .98, 0], hoodPivot)
@@ -279,11 +325,24 @@ function hood(k) {
   const hoodAt = (u, t) => {
     const z = span(t) * u, h = .845 - .03 * u * u * (.687 / .80) ** 2
     const tip = cowl(u * .731 / .76)
-    const rise = .014 * Math.exp(-(((Math.abs(u) - .672 + .145 * t) / .054) ** 2)) +
-      .01 * Math.exp(-(((Math.abs(u) - .98) / .046) ** 2))
-    return [lerp(-1.94, tip[0] - .066, t), lerp(h, tip[1] - .009, t) + (.012 + rise) * arch(t), z]
+    // Swept asymmetric ridges turn out toward the A-pillars. Their
+    // troughs fade before the shut lines and leave both ends untouched.
+    const a = Math.abs(u)
+    const station = a - (.671 + .172 * t - .044 * t * t)
+    const rise = (.024 * Math.exp(-((station / (station > 0 ? .045 : .127)) ** 2))
+      - .009 * Math.exp(-(((station - .063) / .052) ** 2))
+      + .011 * Math.exp(-(((a - .952) / .049) ** 2))) * (1 - ramp(a, .956, 1))
+    return [lerp(-1.94, tip[0] - .066, t), lerp(h, tip[1] - .009, t) + (.012 + rise * (.58 + .42 * ramp(t, 0, .23))) * arch(t), z]
   }
-  const top = samples(14, t => samples(54, u => hoodAt(2 * u - 1, t)))
+  // Follow the ridges with longitudinal rows rather than diagonal
+  // triangles. The 54 upper-edge stations meet the hood tip exactly.
+  const top = samples(20, t => samples(54, v => {
+    const u = 2 * v - 1
+    const ridge = 18 / 27
+    const sweep = .172 * t - .044 * t * t
+    const spread = Math.abs(u) < ridge ? Math.abs(u) / ridge : (1 - Math.abs(u)) / (1 - ridge)
+    return hoodAt(u + Math.sign(u) * spread * sweep, t)
+  }))
   surface(bonnet, m.paint, top)
   const liner = samples(8, t => samples(20, u => {
     const [x, y, z] = hoodAt((2 * u - 1) * .945, .045 + t * .91)
@@ -295,6 +354,7 @@ function hood(k) {
     line(bonnet, m.black, row.map(([x, y, z]) => [x, y - .001, z]), .0029)
   }
   addHoodTip(bonnet, m)
+  smoothHoodJoin(bonnet, m.paint)
   seal(top.at(-1))
   const atCowl = u => cowl(u * .731 / .76)
   surface(panel, m.black, samples(4, t => samples(26, v => {
@@ -442,19 +502,41 @@ function visor(k, s, side, front, pivot) {
   line(g, k.m.black, samples(26, t => web(t, 1)), .002)
 }
 
-function grip(g, m, s, x, y) {
-  const z = width(x, y)
-  function oval(mat, a, b, c, p, q, w) {
-    const geo = new T.SphereGeometry(1, p < .01 ? 8 : 14, p < .01 ? 4 : 8).scale(p, q, w)
-    mesh(g, mat, geo.rotateZ(.026).translate(x + a, y + b, s * (z + c)))
+function grip(g, m, s, front) {
+  const x = gripX(front)
+  const y = shoulderAt(x)
+  const z = (width(x - .094, y - .003) + width(x + .094, y + .003)) / 2
+  // Body-colour pull and separate key cap sweep outward over the finger
+  // pocket, with a thin rubber gasket and a recessed touch sensor.
+  const stations = [
+    [-.129, .001, .003, .002], [-.117, .008, .015, .016], [-.096, .014, .02, .021],
+    [-.076, .026, .021, .017], [-.046, .036, .02, .014], [.012, .039, .019, .013],
+    [.055, .036, .02, .014], [.081, .025, .022, .021],
+    [.102, .016, .021, .024], [.12, .012, .016, .018], [.128, .004, .003, .005],
+  ]
+  const ring = ([dx, dz, h, w]) => samples(14, t => {
+    const angle = t * 2 * Math.PI
+    return [x + dx, y + .035 * dx + h * Math.cos(angle), s * (z + dz + w * Math.sin(angle))]
+  })
+  const rows = stations.map(ring)
+  surface(g, m.paint, rows.slice(0, 8))
+  surface(g, m.paint, rows.slice(7))
+  line(g, m.black, rows[7], .0018)
+  const cup = samples(38, t => {
+    const u = x + .072 * Math.cos(t * 2 * Math.PI)
+    const v = shoulderAt(u) + .045 * Math.sin(t * 2 * Math.PI)
+    return [u, v, s * (width(u, v) + .002)]
+  })
+  line(g, m.trim, cup.slice(0, 20), .0014)
+  line(g, m.paint, cup.slice(19), .0018)
+  if (front) {
+    box(g, m.trim, [x - .047, y - .002, s * (z + .05)], [.022, .004, .002], 0)
+    if (s > 0) {
+      const key = new T.CylinderGeometry(.006, .006, .004, 12).rotateX(Math.PI / 2)
+      mesh(g, m.metal, key.translate(x + .101, y + .0035, s * (z + .04)))
+      box(g, m.black, [x + .101, y + .0035, s * (z + .043)], [.008, .002, .001], 0)
+    }
   }
-  oval(m.trim, 0, 0, .002, .076, .035, .006)
-  oval(m.paint, 0, 0, .003, .069, .03, .007)
-  oval(m.paint, -.093, 0, .012, .034, .017, .024)
-  oval(m.paint, .087, .004, .012, .039, .019, .026)
-  oval(m.paint, -.006, 0, .032, .12, .018, .016)
-  oval(m.gloss, .108, .003, .039, .006, .006, .003)
-  box(g, m.trim, [x - .062, y, s * (z + .047)], [.022, .003, .002], 0)
 }
 
 function liner(g, m, s, front) {
@@ -509,8 +591,8 @@ function door(k, s, side, front) {
   const gap = .002
   const from = front ? frontGap : centerGap, to = front ? centerGap : backGap
   const rows = [...heights.filter(y => y >= .244), ...shoulderRows.slice(1)]
-  skin(g, m, s, y => from(y) + gap, y => to(y) - gap, rows, front ? 24 : 21, true)
-  grip(g, m, s, front ? .055 : 1.041, front ? .834 : .861)
+  skin(g, m, s, y => from(y) + gap, y => to(y) - gap, rows, front ? 34 : 30, true)
+  grip(g, m, s, front)
   liner(g, m, s, front)
   const left = front ? -.87 : .232, right = front ? .222 : .988
   glassPanel(g, m, s, left, right, front)

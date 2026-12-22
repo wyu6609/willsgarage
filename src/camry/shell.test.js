@@ -94,3 +94,39 @@ test('TRD body clears both wheel envelopes at stock height and 22 mm drop', () =
   assert.ok(clearance[0] > .03)
   assert.ok(clearance[1] > .009)
 })
+
+test('door handles clear their pockets and the two body creases remain stamped on each door', () => {
+  for (const g of section('doors')) {
+    const { id, point } = g.userData.pivot
+    const front = id.startsWith('front')
+    const side = Math.sign(point[2])
+    const paintAt = (x, y) => {
+      const ray = new T.Raycaster(new T.Vector3(x, y, side * 1.1), new T.Vector3(0, 0, -side))
+      return ray.intersectObject(g).filter(hit => hit.object.material === m.paint)
+        .map(hit => Math.abs(hit.point.z))
+    }
+    g.updateMatrixWorld()
+    const handle = front ? .055 : 1.041
+    const [outer, inner, cup] = paintAt(handle, .831 + .035 * handle)
+    assert.ok(outer - inner > .02, id + ' grip thickness')
+    assert.ok(inner - cup > .035, id + ' finger clearance')
+    const x = front ? -.32 : .67
+    const shoulder = .831 + .035 * x
+    assert.ok(paintAt(x, shoulder)[0] - paintAt(x, shoulder - .035)[0] > .005, id + ' shoulder')
+    const lower = .515 + .127 * x
+    assert.ok(paintAt(x, lower + .04)[0] - paintAt(x, lower - .09)[0] > .028, id + ' lower fold')
+  }
+})
+
+test('swept hood creases flank the central crown symmetrically', () => {
+  const hood = groups.find(g => g.userData.pivot?.id === 'hood')
+  hood.updateMatrixWorld()
+  const height = z => {
+    const ray = new T.Raycaster(new T.Vector3(-1.41, 1.5, z), new T.Vector3(0, -1, 0))
+    return ray.intersectObject(hood)[0].point.y
+  }
+  assert.ok(Math.abs(height(.51) - height(-.51)) < .001)
+  for (const side of [-1, 1]) {
+    assert.ok(height(.51 * side) - height(.6 * side) > .022)
+  }
+})

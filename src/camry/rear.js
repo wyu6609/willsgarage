@@ -57,8 +57,8 @@ const rings = [
   [.700, 2.401, .045], [.720, 2.417, .045],
   [.743, 2.435, .044], [.777, 2.444, .044],
   [.815, 2.432, .045], [.848, 2.412, .044],
-  [.864, 2.386, .043], [.905, 2.372, .042],
-  [.934, 2.359, .042], [.945, 2.345, .042],
+  [.864, 2.386, .043], [.905, 2.365, .045],
+  [.934, 2.362, .046], [.945, 2.351, .046],
 ]
 const widths = [[.165,.88],[.27,.903],[.55,.917],[.72,.912],[.815,.895],[.945,.8]]
 
@@ -85,14 +85,26 @@ function skin(u, y, relief = 0) {
   ]
 }
 
-const lidWidth = y => seam - .090 * (1 - clamp((y - .506) / .273)) ** 2
+const lidWidth = y => seam - .132 * (1 - clamp((y - .506) / .273)) ** 2.6
 const inset = (z, y) => {
   // Stamped number plate pocket with chamfered shoulders.
-  const width = .239 + .57 * (y - .545)
-  return -.044 * clamp((width - Math.abs(z)) / .048) *
+  const width = .232 + .70 * (y - .545)
+  return -.047 * clamp((width - Math.abs(z)) / .045) *
     clamp((y - .542) / .021) * clamp((.732 - y) / .022)
 }
 const lidSkin = (z, y, relief = 0) => skin(z, y, relief + inset(z, y))
+
+// The centre panel hollows slightly before the rolled upper edge. Two
+// stamped shoulders converge towards the badge. Both spoilers sit on this
+// same support surface, including with custom paint and the trunk open.
+function deckHeight(z, t) {
+  const base = mix(crown(z), .945, t ** 2)
+  const shoulder = Math.exp(-(((Math.abs(z) - (.489 - .056 * t)) / .058) ** 2))
+  const roll = Math.exp(-(((t - .909) / .13) ** 2))
+  const edge = 1 - (z / seam) ** 4
+  return base + edge * (.011 * roll * clamp((1 - t) / .08)
+    + (.009 * shoulder - .006) * Math.sin(Math.PI * t))
+}
 
 function deck(group, m) {
   const lid = group('Trunk lid and hinges', 'body', [.50, .72, 0], hinge)
@@ -101,18 +113,26 @@ function deck(group, m) {
   const deckPoint = (z, t) => {
     const [x] = skin(z, .945)
     if (t < 0) return [1.6, 1 - .025 * (z / seam) ** 2, z]
-    return [mix(1.94, x, t), mix(crown(z), .945, t ** 2), z]
+    return [mix(1.94, x, t), deckHeight(z, t), z]
   }
-  const rows = [-1, 0, .38, .78, .94, 1]
+  const rows = [-1, 0, .34, .66, .83, .92, .975, 1]
   patch(lid, m.paint, zs, rows, deckPoint)
-  patch(lid, m.interior, zs, rows, (z, t) => {
+  patch(lid, m.interior, samples(12, -seam, seam), rows, (z, t) => {
     const [x, y] = deckPoint(z, t)
     return [x - (t === 1 ? .052 : 0), y - .028, z]
   })
   patch(lid, m.paint, zs, [0, -.028], (z, dy) => [1.6, deckPoint(z, -1)[1] + dy, z])
   const heights = rings.slice(6).map(r => r[0])
   const lidHeights = heights.concat([.541, .562, .710, .731]).sort((a, b) => a - b)
-  patch(lid, m.paint, samples(48, -1, 1), lidHeights, (t, y) => lidSkin(t * lidWidth(y), y))
+  // Explicitly follow the bevel of the number-plate pocket instead of
+  // quantising its diagonal folds to the horizontal tessellation.
+  patch(lid, m.paint, samples(32, -16, 16), lidHeights, (t, y) => {
+    const a = Math.abs(t)
+    const bevel = .232 + .70 * (clamp((y - .545) / .187) * .187)
+    const z = a <= 10 ? (bevel - .045) * a / 10 : a < 12 ? bevel - .045 * (12 - a) / 2 :
+      mix(bevel, lidWidth(y), (a - 12) / 4)
+    return lidSkin(Math.sign(t) * z, y)
+  })
   patch(lid, m.interior, samples(12, -1, 1), heights, (t, y) => skin(t * lidWidth(y), y, -.065))
   patch(lid, m.interior, zs, [0, -.065], (z, r) => skin(z * lidWidth(.506) / seam, .506, r))
   line(lid, m.black, zs.map(z => skin(z * lidWidth(.506) / seam, .506, .001)), .003)
@@ -372,30 +392,42 @@ function wing(group, m) {
   // A sunken centre bridge transitions into two raised sections. The chord
   // sweeps forward a little towards each endplate.
   const stations = [
-    [0, .985], [.147, .985], [.164, .987], [.178, .994], [.214, 1.025],
-    [.228, 1.032], [.254, 1.033], [.394, 1.033], [.544, 1.032], [.695, 1.025],
+    [0, .989], [.146, .989], [.161, .991], [.173, .997], [.209, 1.023],
+    [.224, 1.028], [.257, 1.029], [.397, 1.029], [.551, 1.026], [.698, 1.021],
   ]
   const chord = [
-    [0, .005], [.047, .012], [.152, .014], [.639, .018], [.977, .029],
-    [1, .026], [.981, .012], [.78, .002], [.262, -.007], [.05, -.005], [0, .005],
+    [0, .004], [.047, .010], [.152, .012], [.639, .015], [.977, .022],
+    [1, .020], [.981, .010], [.78, .003], [.262, -.004], [.05, -.003], [0, .004],
   ]
   for (const side of sides) {
     patch(spoiler, m.gloss, chord, stations, ([f, dy], [z, y]) => [
-      2.205 + f * .207 - .072 * (z / .695) ** 2, y + dy, z * side,
+      2.223 + f * .193 - .063 * (z / .698) ** 2, y + dy, z * side,
     ])
     const z = side * .510
-    block(spoiler, m.gloss, [2.225, .958, z], [.146, .012, .041], .005)
+    const base = deckHeight(z, (2.233 - 1.94) / (skin(z, .945)[0] - 1.94))
+    block(spoiler, m.gloss, [2.233, base + .002, z], [.121, .014, .042], .005)
     plate(spoiler, m.gloss, [
-      [2.155, .962], [2.217, 1.028], [2.279, 1.042], [2.238, .99],
-      [2.291, .959], [2.286, .95], [2.169, .95],
-    ], .028, [0, 0, z - .014])
+      [2.176, base + .004], [2.242, 1.030], [2.304, 1.034],
+      [2.251, .986], [2.285, base + .004],
+    ], .024, [0, 0, z - .012])
     plate(spoiler, m.gloss, [
-      [2.112, 1.005], [2.146, 1.032], [2.338, 1.053], [2.405, 1.068],
-      [2.365, 1.016], [2.333, 1.002], [2.196, 1.001],
-    ], .016, [0, 0, side * .696 - .008])
+      [2.141, 1.012], [2.165, 1.029], [2.334, 1.044], [2.411, 1.068],
+      [2.417, 1.066], [2.375, 1.016], [2.347, 1.007], [2.196, 1.003],
+    ], .012, [0, 0, side * .699 - .006])
   }
-  block(spoiler, m.gloss, [2.285, .97, 0], [.116, .036, .300], .011)
-  block(spoiler, m.gloss, [2.291, .952, 0], [.107, .011, .316], .004)
+  // A tapered saddle follows the deck's rising return under the low bridge.
+  const saddle = [[-.163, 0], [-.145, 1], [.145, 1], [.163, 0], [-.163, 0]]
+  patch(spoiler, m.gloss, saddle, [2.233, 2.287, 2.325], ([z, f], x) => {
+    const base = deckHeight(z, (x - 1.94) / (skin(z, .945)[0] - 1.94))
+    return [x, mix(base - .003, .993, f), z]
+  })
+  for (const x of [2.233, 2.325]) {
+    patch(spoiler, m.gloss, [-1, 1], [0, 1], (side, f) => {
+      const z = side * mix(.163, .145, f)
+      const base = deckHeight(z, (x - 1.94) / (skin(z, .945)[0] - 1.94))
+      return [x, mix(base - .003, .993, f), z]
+    })
+  }
   const lip = group('Painted duckbill spoiler', 'lip', [.38, 1.16, 0], hinge)
   const profile = [
     [-.133, .002], [-.120, .013], [-.059, .023], [.026, .048],
@@ -406,7 +438,7 @@ function wing(group, m) {
     const x = skin(z, .945)[0]
     const taper = 1 - .4 * (z / seam) ** 6
     const offset = taper * dx
-    const base = mix(crown(z), .945, clamp(1 + offset / (x - 1.94)) ** 2)
+    const base = deckHeight(z, clamp(1 + offset / (x - 1.94)))
     return [x + offset, base + dy * taper, z]
   }
   patch(lip, m.paint, profile, samples(24, -.598, .598), contour)
@@ -462,12 +494,16 @@ function bumper(group, m) {
     skin(u, mix(lowerEdge(u), .477, t)))
   patch(bumper, m.paint, us, [.477, .493, .506], (u, y) => skin(u, y))
   patch(bumper, m.black, us, [.506, .483], (u, y) => skin(u, y, y === .506 ? -.005 : -.107))
+  patch(bumper, m.black, samples(16, -1, 1), [0, .5, 1], (f, t) =>
+    skin(f * mix(.383, .411, t), mix(.496, .505, t), .0025))
   // OEM gloss surround and the recessed, near-vertical bumper trim.
   for (const side of sides) {
-    const vent = [[.495, .786], [.509, .785], [.569, .760], [.619, .739], [.65, .720]]
-    patch(bumper, m.black, [0, .023], vent, (du, [y, u]) => skin((u + du) * side, y, .005))
-    for (const [y, u] of vent.slice(1, -1)) {
-      line(bumper, m.black, [skin(u * side, y, .008), skin((u + .023) * side, y, .008)], .003)
+    const vent = [[.492, .794, .008], [.496, .786, .021], [.504, .770, .025],
+      [.528, .755, .025], [.569, .741, .024], [.614, .723, .023], [.65, .710, .02]]
+    patch(bumper, m.black, [[0, .007], [.15, .013], [.26, .009], [.84, .009],
+      [.92, .013], [1, .005]], vent, ([f, r], [y, u, w]) => skin((u + f * w) * side, y, r))
+    for (const [y, u, w] of vent.slice(2, -1)) {
+      line(bumper, m.black, [skin(u * side, y, .013), skin((u + w) * side, y, .013)], .0028)
     }
     const reflector = [[.56, .351, .365], [.584, .342, .367], [.616, .342, .368],
       [.655, .343, .366], [.669, .348, .352]]

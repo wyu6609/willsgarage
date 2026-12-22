@@ -111,3 +111,16 @@ test('angled views of the lower grille have an opaque backing through both corne
     }
   }
 })
+
+test('both metal wings sit above the painted return and the grille stays dark', () => {
+  for (const side of [-1, 1]) {
+    assert.equal(seen(.2 * side, .624, false), m.metal)
+    assert.equal(seen(.22 * side, .56, false), m.paint)
+  }
+  const duct = root.getObjectByName('Lower grille air duct')
+  for (const mesh of duct.children) {
+    assert.ok(mesh.material.isMeshBasicMaterial)
+    assert.ok(mesh.material.color.getHex() <= 0x101010)
+    assert.equal(mesh.material.opacity, 1)
+  }
+})

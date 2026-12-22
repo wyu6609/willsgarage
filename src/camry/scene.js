@@ -14,7 +14,7 @@ export function mountCamry(canvas, initial, events) {
   const model = createCamry()
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' })
   renderer.toneMapping = T.NeutralToneMapping
-  renderer.toneMappingExposure = .93
+  renderer.toneMappingExposure = .89
   const scene = new T.Scene()
   model.lift = createLift()
   const batches = exteriorBatches(model)
@@ -35,8 +35,7 @@ export function mountCamry(canvas, initial, events) {
     key.position.set(-4 * s, 4.35, 9 * s)
     scene.add(key)
   }
-  const grid = studioGrid(1), shadow = groundShadow()
-  shadow.scale.x = 1.05
+  const grid = studioGrid(1), shadow = groundShadow(false, false, false, 1.4125)
   scene.add(grid, shadow)
   const ray = new T.Raycaster(), pointer = new T.Vector2()
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -142,7 +141,7 @@ export function mountCamry(canvas, initial, events) {
       if (seconds >= revDuration) revStart = null
       else if (cabin) moving = true
     }
-    grid.material.uniforms.strength.value = 1 - amount
+    grid.material.uniforms.strength.value = .62 * (1 - amount)
     grid.visible = !cabin && amount < 1
     shadow.visible = !cabin && (!inspecting || focus === 'all')
     shadow.material.opacity = (1 - amount) * (task === 'quad' ? .53 : 1)
@@ -156,7 +155,7 @@ export function mountCamry(canvas, initial, events) {
       target.applyAxisAngle(new T.Vector3(0, 1, 0), angle)
       camera.lookAt(target.add(camera.position))
     } else {
-      camera.fov = 19
+      camera.fov = inspecting ? 19 : 16.5
       const margin = camera.aspect < 1 ? 1.065 : inspecting ? 1.085 : 1.13
       let fit = frameCar(model, center, angle, elevation, camera, margin)
       const closeup = !manual && active && mods[task].detailView

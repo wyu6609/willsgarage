@@ -58,9 +58,12 @@ test('service phases follow the actual direction of travel and skip affects only
   assert.equal(serviceLabel(active, stock), 'Fitting mufflers')
   const advance = transition(stock)
   for (const [, build] of presets.slice(1)) {
-    assert.ok(advance(build, .04).running)
+    const hardwareChange = modIds.some(id => build[id] !== stock[id])
+    const initial = advance(build, .04)
+    assert.equal(initial.running, hardwareChange)
+    assert.equal(initial.current.paint, build.paint)
     assert.deepEqual(advance(build, 0, true), { current: build, active: null, running: false })
-    assert.ok(advance(stock, .04).running)
+    assert.equal(advance(stock, .04).running, hardwareChange)
     advance(stock, 0, true)
   }
 })

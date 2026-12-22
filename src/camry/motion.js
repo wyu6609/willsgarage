@@ -61,7 +61,7 @@ export function approach(from, to, fraction, epsilon = .0005) {
 }
 
 export const views = {
-  front: [.84, .18], rear: [2.38, .18], side: [Math.PI / 2, .1],
+  front: [.90, .151], rear: [2.37, .157], side: [Math.PI / 2, .045],
   overhead: [Math.PI / 2, 1.535], inspection: [.95, .36],
   cabin: [0, 0],
 }

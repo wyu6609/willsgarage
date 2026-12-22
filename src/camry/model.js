@@ -18,7 +18,7 @@ function lamp(color, emissive, strength) {
 }
 function finishes() {
   return {
-    paint: new T.MeshPhysicalMaterial({ color: stock.paint, roughness: .26, metalness: .33,
+    paint: new T.MeshPhysicalMaterial({ color: stock.paint, roughness: .285, metalness: .35,
       clearcoat: 1, clearcoatRoughness: .12, side: T.DoubleSide }),
     gloss: standard(0x111318, .16, .42), black: standard(0x15171b, .48, .11),
     trim: standard(0x303237, .36, .36), chrome: standard(0xd1d5da, .16, .91),
@@ -144,7 +144,11 @@ export function poseCamry(model, build, { explosion = 0, focus = 'all', hinges =
   model.tool?.update(wheelWork ? progress : 0, .04 * lift)
   model.lift?.update(.085 * lift + .4 * rearLift, drop, service ? arch(t, 0, .055, .945, 1) : 0)
   m.paint.color.set(build.paint)
-  m.glass.opacity = .44 + value('tint') * .4
+  // Pearl retains highlight detail under the strip lights. A metal-rich
+  // silver base carries a much longer reflection across the door swage.
+  m.paint.metalness = build.paint === '#979BA0' ? .59 : .35
+  m.paint.roughness = build.paint === '#979BA0' ? .34 : .285
+  m.glass.opacity = .54 + value('tint') * .29
   lamps.forEach(mat => { mat.emissiveIntensity = mat.userData.glow * lights })
   for (const part of parts) {
     const { section, family: category, offset, pivot, base, side, intakeStep = .5 } = part.userData

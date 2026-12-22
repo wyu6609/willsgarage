@@ -88,6 +88,30 @@ test('decklid, wing options and inner lights move together and leave a usable tr
   assert.ok(sight.intersectObject(lid)[0].point.x > 2.3)
 })
 
+test('the sculpted deck seats the TRD bridge and both pedestals with open space under the blade', () => {
+  const [wing] = select('wing')
+  const lid = parts.find(g => g.name === 'Trunk lid and hinges')
+  wing.updateMatrixWorld(true)
+  lid.updateMatrixWorld(true)
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0))
+  const heights = (g, x, z) => {
+    ray.ray.origin.set(x, 1.2, z)
+    return ray.intersectObject(g).map(h => h.point.y)
+  }
+  for (const z of [-.51, 0, .51]) {
+    const foot = heights(wing, 2.24, z).at(-1)
+    const deck = heights(lid, 2.24, z)[0]
+    assert.ok(foot <= deck && deck - foot < .009)
+  }
+  for (const side of [-1, 1]) {
+    const z = .38 * side
+    const blade = heights(wing, 2.28, z)
+    assert.ok(blade.at(-1) - heights(lid, 2.28, z)[0] > .05)
+    assert.ok(blade[0] - blade.at(-1) < .019)
+    assert.ok(heights(wing, 2.40, side * .699)[0] > blade[0] + .017)
+  }
+})
+
 test('stock pipes and quad splitters both meet the chassis at 64 mm diameter', () => {
   assert.equal(select('quad').filter(g => g.userData.exhaustStep === 'insert').length, 1)
   for (const kind of ['pipes', 'quad']) {

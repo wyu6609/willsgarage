@@ -97,7 +97,7 @@ export function studioGrid(pixelRatio) {
 }
 
 // A few soft contact shadows keep the wheels planted without a shadow pass.
-export function groundShadow(carrier = false, foot = false, trailer = false) {
+export function groundShadow(carrier = false, foot = false, trailer = false, halfWheelbase = 1.345) {
   const surface = document.createElement('canvas')
   surface.width = 512
   surface.height = 256
@@ -135,8 +135,8 @@ export function groundShadow(carrier = false, foot = false, trailer = false) {
     for (const s of [-1, 1]) {
       spot(s * 0.95, 0, 1.69, 1.13, 0.85)
       for (const z of [-0.805, 0.805]) {
-        spot(1.345 * s, z, 0.56, 0.369, 0.87)
-        spot(1.345 * s, z, 0.31, 0.214, 0.99)
+        spot(halfWheelbase * s, z, 0.56, 0.369, 0.87)
+        spot(halfWheelbase * s, z, 0.31, 0.214, 0.99)
       }
     }
   }
